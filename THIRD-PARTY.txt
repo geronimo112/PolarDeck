@@ -120,9 +120,18 @@ The web frontends, third-party executables, firmware and vendor services
 are not included. Online firmware checks and package downloads run only at
 the user's request. Downloaded firmware is not installed or executed.
 
-Myth.Cool water-block display (MCVKA03)
+VALKYRIE water-block displays
 
-The screen artwork is an original schematic rendering with the PolarDeck
+Product names and trademarks belong to their respective owners. No
+affiliation is implied. The model picker uses original, schematic WPF
+drawings for fan count and color. Product photos are not bundled.
+Users choose the name. Panel protocol checks remain independent of it.
+
+https://www.my-valkyrie.com/products/valkyrie-v360-aio-cpu-liquid-cooler-with-lcd-screen
+
+Aurora.png is an original AI-generated wallpaper created for PolarDeck.
+
+The fallback screen artwork is an original schematic rendering with the PolarDeck
 clock face. It does not identify a particular retail pump housing.
 The USB command order and pixel format were checked against the Windows
 capture notes in LcdFusion. The protocol implementation in PolarDeck uses
@@ -157,6 +166,8 @@ Additional protocol facts and platform API references
 https://github.com/codehz/msdisplay/blob/main/ms2160/PROTOCOL.md
 https://github.com/syntensa/libre-panel/blob/ba5ed96cf3776803f1e4e6d7a606c75305a470c9/rust/devices/src/ms9132.rs
 https://github.com/ZGMFX01A/MythCool-Lite
+https://learn.microsoft.com/windows/win32/setupapi/run-and-runonce-registry-keys
+https://learn.microsoft.com/dotnet/api/system.windows.interop.windowinterophelper.ensurehandle
 https://github.com/mcuee/libusb-win32
 https://learn.microsoft.com/windows-hardware/drivers/devtest/pnputil-command-syntax
 https://learn.microsoft.com/windows/win32/medfound/processing-media-data-with-the-source-reader

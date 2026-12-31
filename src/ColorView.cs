@@ -117,7 +117,7 @@ namespace NT1Desk
             };
             refresh(true);
             content.Children.Add(U.Above(error,8));content.Children.Add(U.Above(DialogActions(ok),8));
-            ShowSheet(active==Peripheral.Atk?"自定义档位颜色":"自定义按键颜色",content,460);text.Focus();text.SelectAll();
+            ShowSheet(active==Peripheral.MythCool?"自定义水冷屏配色":active==Peripheral.Atk?"自定义档位颜色":"自定义按键颜色",content,460);text.Focus();text.SelectAll();
         }
     }
 }

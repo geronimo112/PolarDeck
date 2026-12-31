@@ -18,10 +18,20 @@ namespace NT1Desk
         internal const string Product="PolarDeck";
         internal const string Developer="n0rTh";
         internal const string Copyright="© 2026 "+Developer;
-        internal const string DisplayVersion="1.0 Public Beta 5";
-        internal const string Version="1.0.0-beta.5";
-        internal const string FileVersion="1.0.0.5";
-#if PORTABLE
+        // The existing installer reads the first string literal in source.
+#if !LOCAL_TEST
+        internal static readonly bool LocalTest=false;
+        internal const string DisplayVersion="1.0 Public Beta 6";
+#else
+        internal static readonly bool LocalTest=true;
+        internal const string DisplayVersion="本地测试 · 水冷屏";
+#endif
+        internal const string Version="1.0.0-beta.6";
+        internal const string FileVersion="1.0.0.6";
+#if LOCAL_TEST
+        internal const string Edition="本地测试版";
+        internal static readonly bool Portable=true;
+#elif PORTABLE
         internal const string Edition="绿色版";
         internal static readonly bool Portable=true;
 #else
@@ -39,14 +49,14 @@ namespace NT1Desk
         // Keep both existing subdirectory names. No automatic migration or profile writes.
         internal static readonly string DataRoot=Resolve(ReleaseInfo.Portable,
             Path.GetDirectoryName(typeof(AppPaths).Assembly.Location),
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),ReleaseInfo.LocalTest);
         internal static readonly string Devices=Path.Combine(DataRoot,"DeviceDesk");
         internal static readonly string Microphone=Path.Combine(DataRoot,"NT1Desk");
-        internal static string Resolve(bool portable,string executableDirectory,string localData)
+        internal static string Resolve(bool portable,string executableDirectory,string localData,bool localTest=false)
         {
             string root=portable?executableDirectory:localData;
             if(String.IsNullOrWhiteSpace(root)||!Path.IsPathRooted(root))throw new IOException("无法确定数据文件夹。");
-            return portable?Path.Combine(root,"Data"):root;
+            return portable?Path.Combine(root,localTest?"TestData":"Data"):root;
         }
         internal static void CheckWritable(string folder)
         {
@@ -62,6 +72,7 @@ namespace NT1Desk
             catch(Exception ex)
             {
                 if(!(ex is IOException||ex is UnauthorizedAccessException||ex is System.Security.SecurityException))throw;
+                if(ReleaseInfo.LocalTest)throw new IOException("本地测试版无法写入程序旁的 TestData 文件夹。请将测试程序移到可写目录。");
                 throw new IOException("绿色版无法写入程序旁的 Data 文件夹。请将压缩包完整解压到可写的文件夹，再打开 PolarDeck。");
             }
         }

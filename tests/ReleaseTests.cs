@@ -45,6 +45,16 @@ internal static class ReleaseTests
         Tests.Check((int)doc["schemaVersion"]==1&&(string)doc["product"]==ReleaseInfo.Product&&
             (string)doc["developer"]==ReleaseInfo.Developer&&(string)doc["release"]==ReleaseInfo.Version,"developer index release metadata");
         var families=(Map)doc["families"];
+        var local=(Map)doc["localTest"];
+        Tests.Check(!(bool)local["published"]&&!(bool)local["softwareUpdates"]&&!(bool)local["loginStartDefault"]&&
+            (bool)local["resumeAfterSuccessfulSend"]==new Preferences().ResumeCooler,"local testing defaults");
+        var looks=((object[])((Map)families["MythCool"])["appearances"]).Cast<Map>().ToDictionary(row=>(string)row["key"]);
+        Tests.Check(looks.Count==CoolerLook.All.Length,"LCD visual catalog size");
+        foreach(var look in CoolerLook.All)
+            Tests.Check((int)looks[look.Key]["fans"]==look.Fans&&(string)looks[look.Key]["label"]==look.Label&&
+                (string)looks[look.Key]["color"]==(look.White?"white":"black"),"LCD visual catalog "+look.Key);
+        Tests.Check(!assembly.GetManifestResourceNames().Any(name=>name.StartsWith("VK-",StringComparison.Ordinal)),
+            "model picker uses original vector illustrations only");
         var models=((object[])doc["profiles"]).Cast<Map>().ToDictionary(r=>(string)r["id"]);
         Tests.Check(models.Count==DeviceModel.All.Length&&families.Count==Enum.GetNames(typeof(Peripheral)).Length,
             "developer index matches catalog size");
@@ -55,6 +65,10 @@ internal static class ReleaseTests
             Tests.Check((string)row["kind"]==kind&&families.ContainsKey(kind)&&(string)row["title"]==m.Title&&
                 (string)row["pid"]==m.Pid.ToString("X4")&&(string)row["firmware"]==m.Firmware,"developer index profile "+m.Id);
             Tests.Check((string)row["art"]==m.Art&&assembly.GetManifestResourceNames().Contains(m.Art),"product art "+m.Id);
+            if(m.Kind==Peripheral.MythCool)
+                Tests.Check((string)row["panel"]==m.Panel.Code&&(int)row["width"]==m.Panel.Width&&
+                    (int)row["height"]==m.Panel.Height&&(int)row["vic"]==m.Panel.Vic&&
+                    ((string)row["evidence"]=="hardware")==m.Panel.Tested,"LCD panel timing and verification "+m.Id);
             var evidence=(string)row["evidence"];
             Tests.Check(evidence=="simulation"&&!row.ContainsKey("checkedConnection")||
                 evidence=="hardware"&&row.ContainsKey("checkedConnection")&&!String.IsNullOrWhiteSpace((string)row["checkedConnection"]),
@@ -90,13 +104,16 @@ internal static class ReleaseTests
         var exe=Path.GetDirectoryName(assembly.Location);
         var user=Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
 #if PORTABLE
-        var expected=Path.Combine(exe,"Data");
-        Tests.Check(ReleaseInfo.Portable&&ReleaseInfo.Edition=="绿色版","portable mode");
+        var expected=Path.Combine(exe,ReleaseInfo.LocalTest?"TestData":"Data");
+        Tests.Check(ReleaseInfo.Portable&&ReleaseInfo.Edition==(ReleaseInfo.LocalTest?"本地测试版":"绿色版"),"portable mode");
+        if(ReleaseInfo.LocalTest)Tests.Check(ReleaseInfo.DisplayVersion.Contains("本地测试"),"local test channel marked");
 #else
         var expected=user;
         Tests.Check(!ReleaseInfo.Portable&&ReleaseInfo.Edition=="安装版","installed mode");
 #endif
         Tests.Check(AppPaths.Resolve(false,exe,user)==user&&AppPaths.Resolve(true,exe,user)==Path.Combine(exe,"Data"),"separate data roots");
+        Tests.Check(AppPaths.Resolve(true,exe,user,true)==Path.Combine(exe,"TestData")&&
+            AppPaths.Resolve(true,exe,user,true)!=AppPaths.Resolve(true,exe,user),"preview stays isolated beside a standard portable copy");
         Tests.Check(AppPaths.DataRoot==expected&&DeviceFiles.Root==Path.Combine(expected,"DeviceDesk")&&
             Profiles.Home==Path.Combine(expected,"NT1Desk"),"no cross-edition settings");
         Tests.Check(BoomModule.Local.StartsWith(DeviceFiles.Root+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase),"local control component");

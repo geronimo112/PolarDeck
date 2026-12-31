@@ -42,6 +42,7 @@ namespace NT1Desk
             catch(Exception e){Dismiss();HubMessage(FriendlyError(e),"Orange");return;}
             Confirm("恢复水冷屏驱动？","已经核对备份。Windows 将为匹配的 MS USB Display 视频接口安装驱动 1.0.0.0。此操作需要管理员权限，不会自动重启。","继续安装",delegate{
                 if(coolerPlayer!=null||driverBusy||hubReading||active!=Peripheral.MythCool)return;
+                CancelCoolerRestore();
                 string path=activePath;driverBusy=true;coolerIdentity=null;hubNotice="";UpdateHubFooter();
                 Task.Run(delegate{
                     int code=-1;string error=null;

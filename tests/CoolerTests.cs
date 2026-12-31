@@ -55,7 +55,7 @@ namespace NT1Desk
             else throw new Exception("unknown request");
             return result;
         }
-        public void OpenVideo()
+        public void OpenVideo(CoolerIdentity identity)
         {
             if(Occupied)throw new IOException("屏幕被占用");
             if(Swap)Model="MCVKA030320*0240S000000002";
@@ -73,7 +73,7 @@ namespace NT1Desk
 
 internal static class CoolerTests
 {
-    static void Check(bool value,string name){Tests.Check(value,"Myth.Cool "+name);}
+    static void Check(bool value,string name){Tests.Check(value,"Valkyrie "+name);}
     static void Reject(Action action,string name)
     {
         bool caught=false;
@@ -110,7 +110,7 @@ internal static class CoolerTests
         wire.Send(data);wire.KeepAlive();wire.Stop();
         Check(fake.Frames==2&&fake.Actions.Last()=="A6-04-00-00-00-00-00-00","verified stop");
         int done=fake.Writes;wire.Stop();Check(fake.Writes==done,"idempotent stop");
-        foreach(var bad in new[]{new SimCooler{Model="MCVKA010480*0480S000000001"},new SimCooler{Truncated=true},
+        foreach(var bad in new[]{new SimCooler{Model="MCVKA060640*0480S000000001"},new SimCooler{Model="MCVKA010480*0480S000000001"},new SimCooler{Truncated=true},
             new SimCooler{Model="MCVKA030320*0240S0000000!1"},new SimCooler{Swap=true},new SimCooler{Occupied=true}})
         {
             Reject(()=>Protocol(bad).Start(bad.Identity,data),"unknown size, unreadable, identity change or busy");
@@ -122,7 +122,10 @@ internal static class CoolerTests
             Check(!bad.Actions.Contains("A6-05-01-00-00-00-00-00"),"no partial picture enabled");
         }
         fake=new SimCooler();wire=Protocol(fake);wire.Start(fake.Identity,data);done=fake.Writes;
-        fake.Model="MCVKA030320*0240S000000002";Reject(wire.Stop,"refuse stop on replacement");
+        fake.Model="MCVKA030320*0240S000000002";
+        Reject(()=>wire.Send(data,true),"refuse changed picture on replacement");
+        Check(fake.Frames==1,"no frame before replacement identity check");
+        Reject(wire.Stop,"refuse stop on replacement");
         Check(fake.Writes==done,"no blind recovery");
     }
     static void Pixels()
@@ -185,13 +188,13 @@ internal static class CoolerTests
             }
         }
         var scene=new CoolerScene{Palette=2,Turn=3,Brightness=40};
-        Check(CoolerChoices.Save(scene)&&scene.Same(CoolerChoices.Load()),"local choices");
+        Check(CoolerChoices.Save(scene,new SimCooler().Identity)&&scene.Same(CoolerChoices.Load()),"local choices");
         File.WriteAllText(Path.Combine(DeviceFiles.Root,"MythCool.display"),"MCVKA03-1\n9\n8\n999\n-1\n-1\n80\nx");
         Check(CoolerChoices.Load().Same(new CoolerScene()),"invalid choices discarded");
     }
     internal static void Run()
     {
         Link();Pixels();Files();
-        Console.WriteLine("PASS Myth.Cool MCVKA03 HID + bulk guards, UYVY, EDID and readback, disconnect, timing, rotation, local file and driver checks");
+        Console.WriteLine("PASS Valkyrie MCVKA03 HID + bulk guards, UYVY, EDID and readback, disconnect, timing, rotation, local file and driver checks");
     }
 }

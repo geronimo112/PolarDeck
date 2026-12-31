@@ -14,6 +14,26 @@ namespace NT1Desk
         Button closeButton;
         WindowState returnState=WindowState.Normal;
 
+        // For an explicitly enabled login start, create the existing tray owner
+        // without first showing a window. Fall back to the window if Explorer is not ready.
+        internal bool StartInTray()
+        {
+            if(!prefs.Resident||started)return false;
+            new WindowInteropHelper(this).EnsureHandle();
+            if(tray==null||!tray.Ensure())return false;
+            inTray=true;
+            BeginDesk();
+            return true;
+        }
+        void BeginDesk()
+        {
+            if(started)return;
+            started=true;engine.Start();HubVisibilityChanged();
+            // Only Program opts into login and startup playback. A read-only
+            // integration host may construct a Desk and visit device pages.
+            if(loginStart!=null)BeginCoolerRestore();
+        }
+
         void AttachDesktop(object sender,EventArgs e)
         {
             var handle=new WindowInteropHelper(this).Handle;

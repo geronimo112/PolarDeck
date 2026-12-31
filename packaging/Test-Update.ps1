@@ -10,7 +10,7 @@ $fixture=Join-Path $temp "PolarDeck-QA-$id"
 $key="Software\PolarDeck-InstallerTest-$id"
 $reg="HKCU:\$key"
 $fx="$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
-$dest=Join-Path $fixture 'Programs\PolarDeck'
+$dest=Join-Path $fixture '应用 程序\极地外设'
 $setup=Join-Path $fixture 'Fixture.exe'
 $hostCode=@'
 using System;
@@ -97,9 +97,9 @@ try {
     [IO.File]::WriteAllText("$fixture\Fixture.cs",$hostCode.Replace('TESTID',$id),[Text.Encoding]::UTF8)
     $worker=[IO.File]::ReadAllText("$Source\src\UpdateInstaller.cs")
     $worker=$worker.Replace('Software\Microsoft\Windows\CurrentVersion\Uninstall\PolarDeck',$key)
-    $worker=$worker.Replace('Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)','Path.GetTempPath(),"PolarDeck-QA-'+$id+'"')
     $worker=$worker.Replace('MessageBox.Show(','UpgradeFixture.Report(')
-    Test-UpgradeCondition ($worker.Contains($key) -and $worker.Contains("PolarDeck-QA-$id")) 'isolated destination'
+    Test-UpgradeCondition ($worker.Contains($key) -and !$worker.Contains('CurrentVersion\Uninstall\PolarDeck') -and
+        $dest.StartsWith($fixture+'\',[StringComparison]::OrdinalIgnoreCase)) 'isolated destination'
     [IO.File]::WriteAllText("$fixture\Worker.cs",$worker,[Text.Encoding]::UTF8)
     [void][IO.Directory]::CreateDirectory("$fixture\feed")
     foreach ($portable in @($true,$false)) {
@@ -117,7 +117,8 @@ try {
             $name='PolarDeck-0.0.2-Setup-x64.exe'
             New-PolarDeckInstaller -Compiler $Compiler -Source $Source -Payload $old -Destination $setup -FixtureId $id
             Test-UpgradeCondition (([Diagnostics.FileVersionInfo]::GetVersionInfo($setup)).Comments -ceq $key) 'old setup isolation'
-            Invoke-UpgradeFixture $setup '/S'
+            Invoke-UpgradeFixture $setup ("/S /D="+$dest)
+            Test-UpgradeCondition ((Get-ItemProperty -LiteralPath $reg).InstallLocation -ceq $dest) 'custom install path'
             New-PolarDeckInstaller -Compiler $Compiler -Source $Source -Payload $new -Destination $setup -FixtureId $id
             Test-UpgradeCondition (([Diagnostics.FileVersionInfo]::GetVersionInfo($setup)).Comments -ceq $key) 'new setup isolation'
             [IO.File]::Copy($setup,"$fixture\feed\$name")
@@ -140,6 +141,8 @@ try {
         } else {
             Test-UpgradeCondition (!(Test-Path -LiteralPath "$target\reopened.txt")) 'unexpected relaunch'
             Test-UpgradeCondition ((Get-ItemProperty -LiteralPath $reg).BinaryVersion -ceq '0.0.0.2') 'upgrade registration'
+            Test-UpgradeCondition ((Get-ItemProperty -LiteralPath $reg).InstallLocation -ceq $dest -and
+                !(Test-Path -LiteralPath "$fixture\Programs\PolarDeck")) 'signed update stayed in custom folder'
             Test-UpgradeCondition (([Diagnostics.FileVersionInfo]::GetVersionInfo("$target\Uninstall.exe")).Comments -ceq $key) 'uninstall isolation'
             Invoke-UpgradeFixture "$target\Uninstall.exe" '/S'
             Test-UpgradeCondition (!(Test-Path -LiteralPath $reg)) 'uninstall'

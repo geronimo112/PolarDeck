@@ -10,33 +10,50 @@ CRCCheck force
 ShowInstDetails nevershow
 ShowUninstDetails nevershow
 SetOverwrite on
-!include "MUI2.nsh"
 !include "LogicLib.nsh"
 !include "x64.nsh"
 !include "WinVer.nsh"
 !include "WordFunc.nsh"
 
+!include "FileFunc.nsh"
+!include "Win\COM.nsh"
+!include "StrFunc.nsh"
+${StrStr}
+
 !ifdef QA_ID
-    ; A separately compiled fixture. The public installer has no alternate install switches.
+    ; Fixture-only locations and mutex. Custom paths are confined to QA_ROOT too.
     !define APPDIR "${QA_ROOT}\Programs\PolarDeck"
     !define REGKEY "Software\PolarDeck-InstallerTest-${QA_ID}"
+    !define RUNKEY "${REGKEY}\TestRun"
     !define STARTDIR "${QA_ROOT}\Start Menu"
     !define DESKDIR "${QA_ROOT}\Desktop"
     !define GUARD "Local\PolarDeck.Test.${QA_ID}"
 !else
+    !ifdef QA_WINDOW
+        !error "The headless UI entry point requires a QA fixture."
+    !endif
     !define APPDIR "$LOCALAPPDATA\Programs\PolarDeck"
     !define REGKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\PolarDeck"
+    !define RUNKEY "Software\Microsoft\Windows\CurrentVersion\Run"
     !define STARTDIR "$SMPROGRAMS"
     !define DESKDIR "$DESKTOP"
     !define GUARD "Local\DeviceDesk.Native.2"
 !endif
 
 Name "PolarDeck"
-Caption "安装 PolarDeck ${DISPLAY_VERSION}"
+Caption "安装 PolarDeck"
 UninstallCaption "卸载 PolarDeck"
 OutFile "${OUT_FILE}"
 InstallDir "${APPDIR}"
-BrandingText "PolarDeck  ·  ${OWNER}"
+BrandingText "PolarDeck  ${RELEASE}"
+SetFont /LANG=2052 "Microsoft YaHei UI" 9
+LoadLanguageFile "${NSISDIR}\Contrib\Language files\SimpChinese.nlf"
+Icon "${ART_DIR}\src\PolarDeck.ico"
+UninstallIcon "${ART_DIR}\src\PolarDeck.ico"
+AutoCloseWindow true
+; Interactive requests are handled in .onInit. No stock wizard is displayed.
+Page instfiles
+UninstPage instfiles
 VIProductVersion "${APP_VERSION}"
 VIFileVersion "${APP_VERSION}"
 VIAddVersionKey /LANG=2052 "ProductName" "PolarDeck"
@@ -48,39 +65,69 @@ VIAddVersionKey /LANG=2052 "FileDescription" "PolarDeck ${DISPLAY_VERSION} · �
 VIAddVersionKey /LANG=2052 "FileVersion" "${APP_VERSION}"
 VIAddVersionKey /LANG=2052 "ProductVersion" "${RELEASE}"
 VIAddVersionKey /LANG=2052 "LegalCopyright" "${COPYRIGHT}"
-!define MUI_ICON "${ART_DIR}\src\PolarDeck.ico"
-!define MUI_UNICON "${ART_DIR}\src\PolarDeck.ico"
-!define MUI_WELCOMEFINISHPAGE_BITMAP "${ART_DIR}\packaging\Welcome.bmp"
-!define MUI_UNWELCOMEFINISHPAGE_BITMAP "${ART_DIR}\packaging\Welcome.bmp"
-!define MUI_ABORTWARNING
-!define MUI_WELCOMEPAGE_TITLE "安装 PolarDeck"
-!define MUI_WELCOMEPAGE_TEXT "${DISPLAY_VERSION}    ·    x64    ·    ${OWNER}$\r$\n$\r$\n在一处管理键盘、鼠标、耳机、麦克风和 Myth.Cool 水冷屏。$\r$\n$\r$\n仅为当前用户安装并创建开始菜单快捷方式。升级会保留个人预设和备份。水冷屏使用已安装的 MS USB Display 驱动。$\r$\n$\r$\n安装位置$\r$\n$INSTDIR"
-!insertmacro MUI_PAGE_WELCOME
-!insertmacro MUI_PAGE_INSTFILES
-!define MUI_FINISHPAGE_TITLE "PolarDeck 已安装"
-!define MUI_FINISHPAGE_TEXT "从开始菜单打开 PolarDeck。接上设备后，首页会自动显示可设置的外设。$\r$\n$\r$\n操作说明见安装目录中的《使用指南》。"
-!define MUI_FINISHPAGE_RUN "$INSTDIR\PolarDeck.exe"
-!define MUI_FINISHPAGE_RUN_TEXT "打开 PolarDeck"
-!define MUI_FINISHPAGE_RUN_NOTCHECKED
-!define MUI_FINISHPAGE_SHOWREADME
-!define MUI_FINISHPAGE_SHOWREADME_TEXT "创建桌面快捷方式"
-!define MUI_FINISHPAGE_SHOWREADME_NOTCHECKED
-!define MUI_FINISHPAGE_SHOWREADME_FUNCTION CreateDesktopLink
-!insertmacro MUI_PAGE_FINISH
-!define MUI_UNCONFIRMPAGE_TEXT_TOP "将移除 PolarDeck 和它创建的快捷方式。个人预设、备份与设备上的设置都会保留。"
-!insertmacro MUI_UNPAGE_CONFIRM
-!insertmacro MUI_UNPAGE_INSTFILES
-!insertmacro MUI_UNPAGE_FINISH
-!insertmacro MUI_LANGUAGE "SimpChinese"
 
 Var SetupMutex
 Var Stage
+Var Backup
 Var PreviousInstall
+Var PreviousVersion
+Var PreviousDisplay
+Var PreviousSize
+Var Requested
+Var PathError
+Var PathCode
+Var Moving
+Var UiProcess
+Var DesktopChoice
+Var LoginChoice
+Var UiExitCode
+
+; A short-lived child draws the WPF window. The installer holds the only
+; installation mutex, validates requests and owns every write and rollback.
+; Silent upgrades never extract or launch this window.
+!macro ReportResult message
+    ClearErrors
+    FileOpen $9 "$PLUGINSDIR\reply.tmp" w
+    FileWriteUTF16LE $9 "${message}"
+    FileClose $9
+    Rename "$PLUGINSDIR\reply.tmp" "$PLUGINSDIR\result.txt"
+    ${If} ${Errors}
+        SetErrorLevel 1603
+        Quit
+    ${EndIf}
+!macroend
+
+!macro WaitForClose
+    System::Call 'kernel32::WaitForSingleObject(p $UiProcess, i -1)'
+    System::Call 'kernel32::GetExitCodeProcess(p $UiProcess, *i .r9)'
+    StrCpy $UiExitCode $9
+    System::Call 'kernel32::CloseHandle(p $UiProcess)'
+!macroend
 
 !macro Fail code msg
-    MessageBox MB_OK|MB_ICONEXCLAMATION "${msg}" /SD IDOK
+    ${If} $UiProcess != ""
+        !insertmacro ReportResult "${msg}"
+        !insertmacro WaitForClose
+    ${Else}
+        MessageBox MB_OK|MB_ICONEXCLAMATION "${msg}" /SD IDOK
+    ${EndIf}
     SetErrorLevel ${code}
     Quit
+!macroend
+
+!macro Step n
+    ${If} $UiProcess != ""
+        FileOpen $9 "$PLUGINSDIR\step${n}" w
+        FileClose $9
+        ClearErrors
+    ${EndIf}
+!macroend
+
+!macro FinishWindow
+    ${If} $UiProcess != ""
+        !insertmacro ReportResult "OK"
+        !insertmacro WaitForClose
+    ${EndIf}
 !macroend
 
 !macro EnterSetup
@@ -90,60 +137,340 @@ Var PreviousInstall
     Pop $1
     ${If} $0 == 0
     ${OrIf} $1 == 183
-        !insertmacro Fail 32 "请先按 Ctrl+Q 完全退出 PolarDeck 或 Device Desk，并关闭其他安装窗口，然后重试。"
+        !insertmacro Fail 32 "PolarDeck 或安装程序正在运行。请在主窗口按 Ctrl+Q 完全退出，关闭其他安装窗口后重试。"
     ${EndIf}
     StrCpy $SetupMutex $0
 !macroend
 
+; Both interactive and silent installs pass through the same checks. Never
+; substitute another folder when a typed or registered path is invalid.
+!macro CheckFolder prefix
+Function ${prefix}CheckFolder
+    StrCpy $PathError "请选择有效的安装文件夹，例如 D:\Apps\PolarDeck。"
+    StrCpy $1 $0 2 1
+    ${If} $1 != ":\"
+        Return
+    ${EndIf}
+    StrCpy $1 $0 1 -1
+    ${If} $1 == "\"
+        StrCpy $0 $0 -1
+    ${EndIf}
+    StrLen $1 $0
+    ${If} $1 < 4
+        Return
+    ${EndIf}
+    System::Call 'kernel32::GetFullPathNameW(w r0, i ${NSIS_MAX_STRLEN}, w .r1, p 0) i.r2'
+    ${If} $2 == 0
+    ${OrIf} $2 >= ${NSIS_MAX_STRLEN}
+    ${OrIf} $1 != $0
+        Return
+    ${EndIf}
+    !ifdef QA_ID
+        StrLen $1 "${QA_ROOT}\"
+        StrCpy $2 $0 $1
+        ${If} $2 != "${QA_ROOT}\"
+            Return
+        ${EndIf}
+    !endif
+    ; Leave room for the installed updater's private staging directory.
+    StrLen $1 "$0\.PolarDeck-Update-00000000000000000000000000000000\PolarDeck-${RELEASE}-Setup-x64.exe"
+    ${If} $1 >= 260
+        StrCpy $PathError "路径太长，无法存放更新文件。请换一个层级较少的文件夹。"
+        Return
+    ${EndIf}
+    StrCpy $1 $0
+    StrCpy $4 ""
+    loop:
+        StrCpy $2 $1 1 -1
+        ${If} $2 == "."
+        ${OrIf} $2 == " "
+            Return
+        ${EndIf}
+        System::Call 'kernel32::GetFileAttributesW(w r1) i.r2 ?e'
+        Pop $3
+        ${If} $2 == -1
+            ${If} $3 != 2
+            ${AndIf} $3 != 3
+                StrCpy $PathError "无法访问此位置。请检查磁盘和文件夹权限。"
+                Return
+            ${EndIf}
+        ${Else}
+            IntOp $3 $2 & 0x410
+            ${If} $3 <> 0x10
+                StrCpy $PathError "请选择普通文件夹，路径中不能包含文件或目录链接。"
+                Return
+            ${EndIf}
+            ${If} $4 == ""
+                StrCpy $4 $1
+            ${EndIf}
+        ${EndIf}
+        StrLen $2 $1
+        ${If} $2 > 3
+            ${GetParent} "$1" $1
+            StrLen $2 $1
+            ${If} $2 == 2
+                StrCpy $1 "$1\"
+            ${EndIf}
+            ${If} $2 > 1
+                Goto loop
+            ${EndIf}
+        ${EndIf}
+    ${If} $4 != ""
+        StrCpy $PathError ""
+    ${EndIf}
+FunctionEnd
+!macroend
+!insertmacro CheckFolder ""
+!insertmacro CheckFolder "un."
+
+Function CheckDestination
+    StrCpy $PathCode 1603
+    StrCpy $Moving 0
+    StrCpy $0 $INSTDIR
+    Call CheckFolder
+    ${If} $PathError != ""
+        Return
+    ${EndIf}
+    StrCpy $INSTDIR $0
+    ${If} $PreviousInstall != $INSTDIR
+        ${If} ${FileExists} "$INSTDIR\PolarDeck.exe"
+        ${OrIf} ${FileExists} "$INSTDIR\PolarDeck.Test.exe"
+        ${OrIf} ${FileExists} "$INSTDIR\Uninstall.exe"
+        ${OrIf} ${FileExists} "$INSTDIR\使用指南.txt"
+        ${OrIf} ${FileExists} "$INSTDIR\THIRD-PARTY.txt"
+            StrCpy $PathCode 80
+            StrCpy $PathError "此文件夹已有同名文件。为避免覆盖，请另选一个文件夹。"
+            Return
+        ${EndIf}
+        ${If} $PreviousInstall != ""
+            StrCpy $Moving 1
+        ${EndIf}
+    ${EndIf}
+FunctionEnd
+
+; Respect a shortcut that the user replaced, even if it still has our name.
+; Inspect the saved target without invoking or resolving the link.
+!macro IsOwnedLink dir flag home
+    StrCpy $7 0
+    ReadRegDWORD $6 HKCU "${REGKEY}" "${flag}"
+    ${If} $6 == 1
+    ${AndIf} ${FileExists} "${dir}\PolarDeck.lnk"
+        !insertmacro ComHlpr_CreateInProcInstance ${CLSID_ShellLink} ${IID_IShellLink} r0 ""
+        ${If} $0 P<> 0
+            ${IUnknown::QueryInterface} $0 '("${IID_IPersistFile}",.r1)'
+            ${If} $1 P<> 0
+                ${IPersistFile::Load} $1 '("${dir}\PolarDeck.lnk",${STGM_READ}).r2'
+                ${If} $2 = 0
+                    ${IShellLink::GetPath} $0 '(.r3,${NSIS_MAX_STRLEN},0,0).r2'
+                    ${If} $2 = 0
+                    ${AndIf} $3 == "${home}\PolarDeck.exe"
+                        StrCpy $7 1
+                    ${EndIf}
+                ${EndIf}
+                ${IUnknown::Release} $1 ""
+            ${EndIf}
+            ${IUnknown::Release} $0 ""
+        ${EndIf}
+    ${EndIf}
+!macroend
+
+; The UI and backend use separate files for input, confirmation and result.
+; Each request is written to a temporary file and renamed before processing.
+!macro WindowHost prefix mode
+Function ${prefix}ShowWindow
+    InitPluginsDir
+    ClearErrors
+    File "/oname=$PLUGINSDIR\PolarDeck.SetupUI.exe" "${UI_FILE}"
+    IfErrors unavailable
+    StrCpy $5 0
+    !if "${mode}" == "install"
+        ${If} ${FileExists} "${DESKDIR}\PolarDeck.lnk"
+            !insertmacro IsOwnedLink "${DESKDIR}" "DesktopLink" "$PreviousInstall"
+            StrCpy $5 2
+            ${If} $7 == 1
+                StrCpy $5 1
+            ${EndIf}
+        ${EndIf}
+    !endif
+    ReadRegStr $6 HKCU "${RUNKEY}" "PolarDeck"
+    ${If} $6 == ""
+        StrCpy $6 0
+    ${ElseIf} $6 == '$\"$PreviousInstall\PolarDeck.exe$\" --login'
+        StrCpy $6 1
+    ${Else}
+        StrCpy $6 2
+    ${EndIf}
+    System::Call 'kernel32::GetCurrentProcessId() i.r0'
+    ClearErrors
+    FileOpen $8 "$PLUGINSDIR\info.txt" w
+    FileWriteUTF16LE $8 "$0$\r$\n${mode}$\r$\n$INSTDIR$\r$\n${APPDIR}$\r$\n$PreviousInstall$\r$\n${SIZE_KB}$\r$\n${RELEASE}$\r$\n$5$\r$\n$6"
+    FileClose $8
+    IfErrors unavailable
+    ; Native handle ownership lets Cancel or an abnormal UI exit release the
+    ; mutex immediately. Never find a process by title, PID file or window.
+    !if ${NSIS_PTR_SIZE} == 4
+        StrCpy $5 68
+    !else
+        StrCpy $5 104
+    !endif
+    System::Call 'kernel32::GlobalAlloc(i 0x40, p r5) p.r0'
+    ${If} $0 P= 0
+        Goto unavailable
+    ${EndIf}
+    System::Call '*$0(i r5)'
+    System::Call '*(p 0,p 0,i 0,i 0) p.r1'
+    System::Call 'kernel32::CreateProcessW(w "$PLUGINSDIR\PolarDeck.SetupUI.exe", p 0, p 0, p 0, i 0, i 0, p 0, w "$PLUGINSDIR", p r0, p r1) i.r2'
+    System::Call 'kernel32::GlobalFree(p r0)'
+    System::Call '*$1(p .r3,p .r4)'
+    System::Free $1
+    ${If} $2 == 0
+        Goto unavailable
+    ${EndIf}
+    System::Call 'kernel32::CloseHandle(p r4)'
+    StrCpy $UiProcess $3
+
+    waitForRequest:
+        System::Call 'kernel32::WaitForSingleObject(p $UiProcess, i 90) i.r0'
+        ${If} $0 != 258
+            !insertmacro WaitForClose
+            StrCpy $UiProcess ""
+            ${If} $UiExitCode == 0
+                SetErrorLevel 1602
+                Quit
+            ${EndIf}
+            Goto unavailable
+        ${EndIf}
+        IfFileExists "$PLUGINSDIR\request.txt" 0 waitForRequest
+        ClearErrors
+        FileOpen $8 "$PLUGINSDIR\request.txt" r
+        FileReadUTF16LE $8 $0
+        FileClose $8
+        IfErrors waitForRequest
+        Delete "$PLUGINSDIR\request.txt"
+        !if "${mode}" == "install"
+            StrCpy $DesktopChoice $0 1
+            StrCpy $LoginChoice $0 1 1
+            StrCpy $1 $0 "" 2
+            StrCpy $INSTDIR $1
+            ${If} $INSTDIR != $1
+                StrCpy $PathError "安装路径包含无效字符，请检查输入。"
+            ${Else}
+                Call CheckDestination
+            ${EndIf}
+            ${If} $PathError == ""
+                ClearErrors
+                GetTempFileName $0 "$4"
+                ${If} ${Errors}
+                    StrCpy $PathError "当前用户无法写入此位置。请选择有写入权限的文件夹。"
+                ${Else}
+                    Delete "$0"
+                ${EndIf}
+            ${EndIf}
+            ${If} $PathError != ""
+                !insertmacro ReportResult "?$PathError"
+                Goto waitForRequest
+            ${EndIf}
+        !else
+            ; Uninstall always uses the validated registered location.
+            StrCpy $1 $0 "" 2
+            ${If} $1 != $INSTDIR
+                !insertmacro Fail 1603 "卸载位置与安装记录不符。"
+            ${EndIf}
+        !endif
+        SetSilent silent
+        Return
+    unavailable:
+    !insertmacro Fail 1603 "无法打开安装界面。请检查临时文件夹权限及 .NET Framework 4.8 后重试。"
+FunctionEnd
+!macroend
+!insertmacro WindowHost "" "install"
+!insertmacro WindowHost "un." "remove"
+
 Function .onInit
+    StrCpy $DesktopChoice "-"
+    StrCpy $LoginChoice "-"
     ${IfNot} ${RunningX64}
     ${OrIfNot} ${AtLeastWin10}
-        !insertmacro Fail 1633 "需要 Windows 10 或 Windows 11 的 x64 系统。"
+        !insertmacro Fail 1633 "请在 64 位 Windows 10 或 Windows 11 上安装 PolarDeck。"
     ${EndIf}
     !insertmacro EnterSetup
     ReadRegDWORD $0 HKLM "SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full" "Release"
     ${If} $0 < 528040
-        !insertmacro Fail 1603 "需要 .NET Framework 4.8 或更高版本。请先安装该组件，再重新运行安装程序。"
+        !insertmacro Fail 1603 "请先安装 .NET Framework 4.8 或更高版本，再运行安装程序。"
     ${EndIf}
-    ; Fixed per-user location, including silent installations.
-    StrCpy $INSTDIR "${APPDIR}"
+    ; NSIS may silently fall back to InstallDir for an invalid /D override.
+    ; Check the original final argument independently before trusting the result.
+    System::Call 'kernel32::GetCommandLineW() w.r0'
+    ${StrStr} $Requested $0 " /D="
+    ${If} $Requested != ""
+        StrCpy $0 $Requested "" 4
+        Call CheckFolder
+        ${If} $PathError != ""
+        ${OrIf} $0 != $INSTDIR
+            !insertmacro Fail 1603 "安装路径无效。请输入完整的文件夹路径。"
+        ${EndIf}
+    ${EndIf}
+
     ReadRegStr $PreviousInstall HKCU "${REGKEY}" "InstallLocation"
     ${If} $PreviousInstall != ""
-        ${If} $PreviousInstall != $INSTDIR
-            !insertmacro Fail 1603 "安装记录与目标目录不符。请检查原有安装。"
+        StrCpy $0 $PreviousInstall
+        Call CheckFolder
+        ReadRegStr $1 HKCU "${REGKEY}" "UninstallString"
+        ${If} $PathError != ""
+        ${OrIf} $0 != $PreviousInstall
+        ${OrIf} $1 != '$\"$PreviousInstall\Uninstall.exe$\"'
+            !insertmacro Fail 1603 "原安装位置与记录不符。请先检查安装记录和磁盘连接。"
         ${EndIf}
-        ReadRegStr $0 HKCU "${REGKEY}" "BinaryVersion"
-        ${If} $0 != ""
-            ${VersionCompare} "$0" "${APP_VERSION}" $1
+        ReadRegStr $PreviousVersion HKCU "${REGKEY}" "BinaryVersion"
+        ReadRegStr $PreviousDisplay HKCU "${REGKEY}" "DisplayVersion"
+        ReadRegDWORD $PreviousSize HKCU "${REGKEY}" "EstimatedSize"
+        ${If} $PreviousVersion != ""
+            ${VersionCompare} "$PreviousVersion" "${APP_VERSION}" $1
             ${If} $1 == 1
-                !insertmacro Fail 1638 "本机已安装更新版本的 PolarDeck。"
+                !insertmacro Fail 1638 "本机的 PolarDeck 版本更高，无需安装此版本。"
             ${EndIf}
         ${EndIf}
-    ${Else}
-        ${If} ${FileExists} "$INSTDIR\PolarDeck.exe"
-        ${OrIf} ${FileExists} "$INSTDIR\Uninstall.exe"
-        ${OrIf} ${FileExists} "$INSTDIR\使用指南.txt"
-        ${OrIf} ${FileExists} "$INSTDIR\THIRD-PARTY.txt"
-            !insertmacro Fail 80 "目标文件夹中已有同名文件。请将原文件移至其他位置后重试。$\r$\n$INSTDIR"
+        ; The signed updater passes /S only, so it always stays in place.
+        ${If} $Requested == ""
+            StrCpy $INSTDIR $PreviousInstall
         ${EndIf}
+
     ${EndIf}
+    !ifndef QA_WINDOW
+        IfSilent +2
+    !endif
+    Call ShowWindow
 FunctionEnd
 
 Function un.onInit
     !insertmacro EnterSetup
-    ReadRegStr $0 HKCU "${REGKEY}" "InstallLocation"
-    ${If} $INSTDIR != "${APPDIR}"
+    StrCpy $0 $INSTDIR
+    Call un.CheckFolder
+    ReadRegStr $1 HKCU "${REGKEY}" "InstallLocation"
+    ReadRegStr $2 HKCU "${REGKEY}" "UninstallString"
+    ${If} $PathError != ""
     ${OrIf} $0 != $INSTDIR
-        !insertmacro Fail 1603 "卸载程序与安装记录不符。请在 Windows 已安装的应用中选择 PolarDeck。"
+    ${OrIf} $1 != $INSTDIR
+    ${OrIf} $2 != '$\"$INSTDIR\Uninstall.exe$\"'
+        !insertmacro Fail 1603 "卸载程序的位置与安装记录不符。请在 Windows 的「已安装的应用」中卸载 PolarDeck。"
     ${EndIf}
+    !ifndef QA_WINDOW
+        IfSilent +2
+    !endif
+    Call un.ShowWindow
 FunctionEnd
 
 !macro MakeLink dir owned
-    ${IfNot} ${FileExists} "${dir}\PolarDeck.lnk"
+    StrCpy $7 0
+    ${If} $Moving == 1
+        !insertmacro IsOwnedLink "${dir}" "${owned}" "$PreviousInstall"
+    ${EndIf}
+    ${If} $7 == 1
+    ${OrIfNot} ${FileExists} "${dir}\PolarDeck.lnk"
         CreateDirectory "${dir}"
         SetOutPath "$INSTDIR"
         ClearErrors
-        CreateShortCut "${dir}\PolarDeck.lnk" "$INSTDIR\PolarDeck.exe" "" "$INSTDIR\PolarDeck.exe" 0 SW_SHOWNORMAL "" "PolarDeck · 本地外设控制台"
+        CreateShortCut "${dir}\PolarDeck.lnk" "$INSTDIR\PolarDeck.exe" "" "$INSTDIR\PolarDeck.exe" 0 SW_SHOWNORMAL "" "PolarDeck · 外设控制台"
         ${IfNot} ${Errors}
             WriteRegDWORD HKCU "${REGKEY}" "${owned}" 1
         ${EndIf}
@@ -154,15 +481,29 @@ Function CreateDesktopLink
     !insertmacro MakeLink "${DESKDIR}" "DesktopLink"
 FunctionEnd
 
-; The new payload is fully extracted on the destination volume before replacing any file.
+!macro RegisterApp folder display binary size
+    WriteRegStr HKCU "${REGKEY}" "InstallLocation" "${folder}"
+    WriteRegStr HKCU "${REGKEY}" "DisplayName" "PolarDeck"
+    WriteRegStr HKCU "${REGKEY}" "DisplayVersion" "${display}"
+    WriteRegStr HKCU "${REGKEY}" "BinaryVersion" "${binary}"
+    WriteRegStr HKCU "${REGKEY}" "DisplayIcon" "${folder}\PolarDeck.exe,0"
+    WriteRegStr HKCU "${REGKEY}" "Publisher" "${OWNER}"
+    WriteRegStr HKCU "${REGKEY}" "UninstallString" '$\"${folder}\Uninstall.exe$\"'
+    WriteRegStr HKCU "${REGKEY}" "QuietUninstallString" '$\"${folder}\Uninstall.exe$\" /S'
+    WriteRegDWORD HKCU "${REGKEY}" "NoModify" 1
+    WriteRegDWORD HKCU "${REGKEY}" "NoRepair" 1
+    WriteRegDWORD HKCU "${REGKEY}" "EstimatedSize" ${size}
+!macroend
+
+; Each rename stays on one volume. A move keeps a backup in the previous
+; directory until all four files and the new registration are committed.
 !macro CommitFile item
     ClearErrors
-    ${If} ${FileExists} "$INSTDIR\${item}"
-        ${If} $PreviousInstall == ""
-            Goto rollback
+    ${If} $PreviousInstall != ""
+        ${If} ${FileExists} "$PreviousInstall\${item}"
+            Rename "$PreviousInstall\${item}" "$Backup\${item}"
+            IfErrors rollback
         ${EndIf}
-        Rename "$INSTDIR\${item}" "$Stage\old\${item}"
-        IfErrors rollback
     ${EndIf}
     Rename "$Stage\${item}" "$INSTDIR\${item}"
     IfErrors rollback
@@ -172,8 +513,10 @@ FunctionEnd
     ${IfNot} ${FileExists} "$Stage\${item}"
         Delete "$INSTDIR\${item}"
     ${EndIf}
-    ${If} ${FileExists} "$Stage\old\${item}"
-        Rename "$Stage\old\${item}" "$INSTDIR\${item}"
+    ${If} $PreviousInstall != ""
+        ${If} ${FileExists} "$Backup\${item}"
+            Rename "$Backup\${item}" "$PreviousInstall\${item}"
+        ${EndIf}
     ${EndIf}
 !macroend
 
@@ -182,19 +525,28 @@ FunctionEnd
     Delete "$Stage\使用指南.txt"
     Delete "$Stage\THIRD-PARTY.txt"
     Delete "$Stage\Uninstall.exe"
-    RMDir "$Stage\old"
     RMDir "$Stage"
+    ${If} $Backup != ""
+        RMDir "$Backup"
+    ${EndIf}
 !macroend
 
 Section "PolarDeck"
-    StrCpy $INSTDIR "${APPDIR}"
+    ; Recheck after the interactive page, and also when /S skips all pages.
+    Call CheckDestination
+    ${If} $PathError != ""
+        !insertmacro Fail $PathCode "$PathError$\r$\n$INSTDIR"
+    ${EndIf}
+    StrCpy $Backup ""
+    !insertmacro Step 2
     ClearErrors
     CreateDirectory "$INSTDIR"
     IfErrors unavailable
     GetTempFileName $Stage "$INSTDIR"
     IfErrors unavailable
     Delete "$Stage"
-    CreateDirectory "$Stage\old"
+    IfErrors unavailable
+    CreateDirectory "$Stage"
     IfErrors unavailable
     SetOutPath "$Stage"
     IfErrors failed
@@ -205,37 +557,81 @@ Section "PolarDeck"
     IfErrors failed
     SetOutPath "$INSTDIR"
     IfErrors failed
-
-    ; Preflight registration before moving the previous payload.
-    WriteRegStr HKCU "${REGKEY}" "InstallLocation" "$INSTDIR"
-    IfErrors failed
+    ${If} $PreviousInstall != ""
+        GetTempFileName $Backup "$PreviousInstall"
+        IfErrors failed
+        Delete "$Backup"
+        IfErrors failed
+        CreateDirectory "$Backup"
+        IfErrors failed
+        WriteRegStr HKCU "${REGKEY}" "InstallLocation" "$PreviousInstall"
+        IfErrors failed
+    ${Else}
+        WriteRegStr HKCU "${REGKEY}" "InstallLocation" "$INSTDIR"
+        IfErrors failed
+    ${EndIf}
+    !insertmacro Step 3
     !insertmacro CommitFile "PolarDeck.exe"
     !insertmacro CommitFile "使用指南.txt"
     !insertmacro CommitFile "THIRD-PARTY.txt"
     !insertmacro CommitFile "Uninstall.exe"
-
-    WriteRegStr HKCU "${REGKEY}" "DisplayName" "PolarDeck"
-    WriteRegStr HKCU "${REGKEY}" "DisplayVersion" "${DISPLAY_VERSION}"
-    WriteRegStr HKCU "${REGKEY}" "BinaryVersion" "${APP_VERSION}"
-    WriteRegStr HKCU "${REGKEY}" "DisplayIcon" "$INSTDIR\PolarDeck.exe,0"
-    WriteRegStr HKCU "${REGKEY}" "Publisher" "${OWNER}"
-    WriteRegStr HKCU "${REGKEY}" "UninstallString" '$\"$INSTDIR\Uninstall.exe$\"'
-    WriteRegStr HKCU "${REGKEY}" "QuietUninstallString" '$\"$INSTDIR\Uninstall.exe$\" /S'
-    WriteRegDWORD HKCU "${REGKEY}" "NoModify" 1
-    WriteRegDWORD HKCU "${REGKEY}" "NoRepair" 1
-    WriteRegDWORD HKCU "${REGKEY}" "EstimatedSize" ${SIZE_KB}
+    ClearErrors
+    !insertmacro RegisterApp "$INSTDIR" "${DISPLAY_VERSION}" "${APP_VERSION}" "${SIZE_KB}"
     IfErrors rollback
-    Delete "$Stage\old\PolarDeck.exe"
-    Delete "$Stage\old\使用指南.txt"
-    Delete "$Stage\old\THIRD-PARTY.txt"
-    Delete "$Stage\old\Uninstall.exe"
+    ; Preserve entries for other builds and only change the exact owned path.
+    ReadRegStr $0 HKCU "${RUNKEY}" "PolarDeck"
+    ClearErrors
+    ${If} $PreviousInstall != ""
+    ${AndIf} $0 == '$\"$PreviousInstall\PolarDeck.exe$\" --login'
+        ${If} $LoginChoice == 0
+            DeleteRegValue HKCU "${RUNKEY}" "PolarDeck"
+        ${ElseIf} $Moving == 1
+            WriteRegStr HKCU "${RUNKEY}" "PolarDeck" '$\"$INSTDIR\PolarDeck.exe$\" --login'
+        ${EndIf}
+    ${ElseIf} $0 == ""
+    ${AndIf} $LoginChoice == 1
+        WriteRegStr HKCU "${RUNKEY}" "PolarDeck" '$\"$INSTDIR\PolarDeck.exe$\" --login'
+    ${EndIf}
+    IfErrors rollback
+    !insertmacro Step 4
+    ${If} $Backup != ""
+        Delete "$Backup\PolarDeck.exe"
+        Delete "$Backup\使用指南.txt"
+        Delete "$Backup\THIRD-PARTY.txt"
+        Delete "$Backup\Uninstall.exe"
+    ${EndIf}
     !insertmacro CleanStage
     !insertmacro MakeLink "${STARTDIR}" "StartLink"
-    !ifdef QA_ID
+    ${If} $DesktopChoice == 0
+        !insertmacro IsOwnedLink "${DESKDIR}" "DesktopLink" "$PreviousInstall"
+        ${If} $7 == 1
+            Delete "${DESKDIR}\PolarDeck.lnk"
+            DeleteRegValue HKCU "${REGKEY}" "DesktopLink"
+        ${EndIf}
+    ${ElseIf} $DesktopChoice == 1
         Call CreateDesktopLink
+    ${ElseIf} $Moving == 1
+        !insertmacro IsOwnedLink "${DESKDIR}" "DesktopLink" "$PreviousInstall"
+        ${If} $7 == 1
+            Call CreateDesktopLink
+        ${EndIf}
+    ${EndIf}
+    ${If} $Moving == 1
+        RMDir "$PreviousInstall"
+    ${EndIf}
+    !ifdef QA_ID
+        ${If} $UiProcess == ""
+            Call CreateDesktopLink
+        ${EndIf}
     !endif
-    ; The launch option on the Finish page needs to acquire the app's mutex.
+    !insertmacro FinishWindow
     System::Call 'kernel32::CloseHandle(p $SetupMutex)'
+    !ifndef QA_ID
+        ${If} $UiExitCode == 10
+            SetOutPath "$INSTDIR"
+            Exec '$\"$INSTDIR\PolarDeck.exe$\"'
+        ${EndIf}
+    !endif
     SetErrorLevel 0
     Goto done
 
@@ -246,37 +642,45 @@ rollback:
     !insertmacro RestoreFile "PolarDeck.exe"
     ${If} $PreviousInstall == ""
         DeleteRegKey HKCU "${REGKEY}"
+    ${Else}
+        !insertmacro RegisterApp "$PreviousInstall" "$PreviousDisplay" "$PreviousVersion" "$PreviousSize"
     ${EndIf}
 failed:
     SetOutPath "$INSTDIR"
     !insertmacro CleanStage
 unavailable:
-    !insertmacro Fail 1603 "安装未完成。请检查文件是否被占用，并确认安装目录可写。$\r$\n$INSTDIR"
+    !insertmacro Fail 1603 "安装未完成。请关闭正在使用程序文件的应用，并检查文件夹的写入权限。$\r$\n$INSTDIR"
 done:
 SectionEnd
 
 Section "Uninstall"
+    !insertmacro Step 2
     ${If} ${FileExists} "$INSTDIR\PolarDeck.exe"
         ClearErrors
         Delete "$INSTDIR\PolarDeck.exe"
         ${If} ${Errors}
-            !insertmacro Fail 32 "程序文件仍在使用中。请退出 PolarDeck 后重试。"
+            !insertmacro Fail 32 "程序文件仍在使用中。请完全退出 PolarDeck 后重试。"
         ${EndIf}
     ${EndIf}
-    ReadRegDWORD $0 HKCU "${REGKEY}" "StartLink"
-    ${If} $0 == 1
+    !insertmacro IsOwnedLink "${STARTDIR}" "StartLink" "$INSTDIR"
+    ${If} $7 == 1
         Delete "${STARTDIR}\PolarDeck.lnk"
     ${EndIf}
-    ReadRegDWORD $0 HKCU "${REGKEY}" "DesktopLink"
-    ${If} $0 == 1
+    !insertmacro IsOwnedLink "${DESKDIR}" "DesktopLink" "$INSTDIR"
+    ${If} $7 == 1
         Delete "${DESKDIR}\PolarDeck.lnk"
     ${EndIf}
     Delete "$INSTDIR\使用指南.txt"
     Delete "$INSTDIR\THIRD-PARTY.txt"
     Delete "$INSTDIR\Uninstall.exe"
+    ReadRegStr $0 HKCU "${RUNKEY}" "PolarDeck"
+    ${If} $0 == '$\"$INSTDIR\PolarDeck.exe$\" --login'
+        DeleteRegValue HKCU "${RUNKEY}" "PolarDeck"
+    ${EndIf}
     DeleteRegKey HKCU "${REGKEY}"
     SetOutPath "$TEMP"
     ; Nonrecursive by design. Never touch the two data folders or other files.
     RMDir "$INSTDIR"
+    !insertmacro FinishWindow
     SetErrorLevel 0
 SectionEnd

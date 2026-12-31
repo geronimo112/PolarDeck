@@ -293,6 +293,9 @@ internal static class Tests
             new Desk(interactions,new Preferences()).CheckInteractions(interactions);
             Desk.TestDesktop();
             CoolerTests.Run();
+            CoolerPanelTests.Run();
+            CoolerMediaTests.Run();
+            Desk.TestLogin();
             PeripheralTests.Run();
             TooltipTests.NativePopups();
             app.Shutdown();

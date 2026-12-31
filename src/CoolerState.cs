@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
@@ -8,45 +7,6 @@ using System.Windows.Media.Imaging;
 
 namespace NT1Desk
 {
-    // Only the last explicitly sent choices are retained on this PC. No USB
-    // identity, copied media or automatic playback flag goes into a preset.
-    internal static class CoolerChoices
-    {
-        static string FileName{get{return Path.Combine(DeviceFiles.Root,"MythCool.display");}}
-        internal static CoolerScene Load()
-        {
-            try
-            {
-                if(!File.Exists(FileName)||new FileInfo(FileName).Length>4096)return new CoolerScene();
-                var lines=File.ReadAllLines(FileName);
-                if(lines.Length!=8||lines[0]!="MCVKA03-1")return new CoolerScene();
-                var state=new CoolerScene{Mode=(CoolerMode)Int32.Parse(lines[1]),Turn=Int32.Parse(lines[2]),
-                    Palette=Int32.Parse(lines[3]),Brightness=Int32.Parse(lines[4]),Fit=(CoolerFit)Int32.Parse(lines[5]),
-                    Fps=Int32.Parse(lines[6])};
-                state.Validate();
-                if(state.Mode==CoolerMode.Media&&CoolerDriver.LocalPath(lines[7]))state.File=lines[7];
-                return state;
-            }
-            catch(Exception){return new CoolerScene();}
-        }
-        internal static bool Save(CoolerScene state)
-        {
-            string temp=FileName+"."+Guid.NewGuid().ToString("N")+".tmp";
-            try
-            {
-                state.Validate();
-                Directory.CreateDirectory(DeviceFiles.Root);
-                File.WriteAllLines(temp,new[]{"MCVKA03-1",((int)state.Mode).ToString(),state.Turn.ToString(),
-                    state.Palette.ToString(),state.Brightness.ToString(),((int)state.Fit).ToString(),state.Fps.ToString(),
-                    state.Mode==CoolerMode.Media?state.File??"":""},Encoding.UTF8);
-                if(File.Exists(FileName))File.Replace(temp,FileName,null);else File.Move(temp,FileName);
-                return true;
-            }
-            catch(Exception){return false;}
-            finally{try{if(File.Exists(temp))File.Delete(temp);}catch(Exception){}}
-        }
-    }
-
     internal sealed partial class Desk
     {
         CoolerScene coolerScene;
@@ -57,10 +17,12 @@ namespace NT1Desk
         string coolerError;
         Func<string,CoolerIdentity> coolerProbe=CoolerUsb.Probe;
         Func<string,ICoolerWire> coolerPort=path=>new CoolerUsb(path);
+        Func<CoolerScene,CoolerFeed> createFeed=scene=>new CoolerFeed(scene);
         int coolerQueued;
         long coolerSeen;
         byte[] coolerPixels;
         WriteableBitmap coolerFrame;
+        bool pauseSaveFailed;
 
         void ReadCooler()
         {
@@ -68,9 +30,11 @@ namespace NT1Desk
             if(coolerScene==null)coolerScene=CoolerChoices.Load();
             if(coolerPlayer!=null)
             {
-                if(coolerIdentity==null||coolerIdentity.Path!=activePath)StopCooler();
+                if(coolerIdentity==null||coolerIdentity.Path!=activePath)InterruptCooler();
                 PreviewCooler();DrawHub();return;
             }
+            if(ActiveCard!=null&&ActiveCard.Recognized&&coolerScene.Panel!=ActiveCard.Profile.Panel)
+                coolerScene=new CoolerScene{Panel=ActiveCard.Profile.Panel};
             coolerError=null;coolerIdentity=null;hubNotice="";hubReading=true;
             string path=activePath;int ticket=++job;
             PreviewCooler();DrawHub();
@@ -80,13 +44,24 @@ namespace NT1Desk
                 catch(Exception e){error=FriendlyError(e);}
                 PostDevice(delegate{
                     if(closing||ticket!=job||active!=Peripheral.MythCool)return;
+                    if(identity!=null&&identity.Path!=path){identity=null;error="屏幕连接已变化，请重新检测。";}
                     coolerIdentity=identity;coolerError=error;hubReading=false;
                     hubMissing=false;
                     if(identity!=null&&ActiveCard!=null)
                     {
                         ActiveCard.Ready=ActiveCard.Recognized=true;ActiveCard.State="USB 已连接";
+                        bool redraw=ActiveCard.ScreenKey!=identity.Binding||ActiveCard.Profile.Panel!=identity.Panel;
+                        ActiveCard.IdentifyScreen(identity);
                         known.Observe(attached);
+                        if(coolerScene.Panel!=identity.Panel)
+                        {
+                            coolerScene=new CoolerScene{Panel=identity.Panel};
+                            PreviewCooler();redraw=true;
+                        }
+                        if(redraw)DrawHub(true);
+                        PrepareCoolerRestore(identity);
                     }
+                    else if(coolerLoading!=null)RestoreFailed(error??"请重新检测。");
                     UpdateHubFooter();ResumeScan();
                 });
             });
@@ -127,7 +102,7 @@ namespace NT1Desk
             }
             coolerSeen=0;coolerFrame=null;
             if(coolerPreview!=null)coolerPreview.Source=null;
-            coolerDraft=empty?null:useLive?coolerLive:new CoolerFeed(coolerScene);
+            coolerDraft=empty?null:useLive?coolerLive:createFeed(coolerScene);
             if(coolerDraft!=null)
             {
                 coolerDraft.Changed+=QueueCoolerPicture;
@@ -147,13 +122,14 @@ namespace NT1Desk
         {
             if(coolerDraft==null||coolerPreview==null)return;
             bool before=coolerFrame!=null;
-            if(coolerPixels==null)coolerPixels=new byte[CoolerFrame.Pixels*4];
+            var panel=coolerScene.Panel;
+            if(coolerPixels==null||coolerPixels.Length!=panel.Pixels*4)coolerPixels=new byte[panel.Pixels*4];
             try
             {
                 if(coolerDraft.Copy(coolerPixels,ref coolerSeen))
                 {
-                    if(coolerFrame==null)coolerFrame=new WriteableBitmap(320,240,96,96,System.Windows.Media.PixelFormats.Bgra32,null);
-                    coolerFrame.WritePixels(new Int32Rect(0,0,320,240),coolerPixels,1280,0);
+                    if(coolerFrame==null)coolerFrame=new WriteableBitmap(panel.Width,panel.Height,96,96,System.Windows.Media.PixelFormats.Bgra32,null);
+                    coolerFrame.WritePixels(new Int32Rect(0,0,panel.Width,panel.Height),coolerPixels,panel.Width*4,0);
                     if(coolerPreview.Source!=coolerFrame)coolerPreview.Source=coolerFrame;
                 }
             }
@@ -165,10 +141,15 @@ namespace NT1Desk
         {
             if(active!=Peripheral.MythCool||overlay!=null||driverBusy||hubReading||coolerPending||coolerStopping||
                coolerIdentity==null||coolerIdentity.Path!=activePath||coolerDraft==null||!coolerDraft.Ready||
-               coolerLive==coolerDraft||hubMissing)return;
-            var next=coolerDraft;
+               coolerLive==coolerDraft||hubMissing||coolerIdentity.Panel!=coolerDraft.Options.Panel)return;
+            CancelCoolerRestore();
+            StartCoolerStream(coolerDraft);
+        }
+        void StartCoolerStream(CoolerFeed next)
+        {
             var old=coolerLive;
-            coolerPending=true;hubNotice="";
+            coolerPending=true;coolerNotice=null;pauseSaveFailed=false;
+            if(active==Peripheral.MythCool)hubNotice="";
             if(coolerPlayer==null)
             {
                 coolerPlayer=new CoolerPlayer(coolerIdentity,next,coolerPort,CoolerNotification);
@@ -181,7 +162,7 @@ namespace NT1Desk
                 coolerLive=next;
                 if(old!=null)old.Dispose();
             }
-            UpdateHubFooter();
+            if(active==Peripheral.MythCool)UpdateHubFooter();
         }
         void CoolerNotification(CoolerPlayer player,CoolerFeed source,string error)
         {
@@ -192,13 +173,14 @@ namespace NT1Desk
                 {
                     if(coolerLive!=null&&coolerLive!=coolerDraft)coolerLive.Dispose();
                     coolerLive=null;coolerPlayer=null;coolerStopping=false;
-                    if(error!=null){coolerIdentity=null;coolerError=error;}
-                    if(active==Peripheral.MythCool)HubMessage(error??"已停止显示，USB 接口已释放。",error==null?"Dim":"Red");
+                    if(error!=null){coolerIdentity=null;coolerError=error;coolerNotice="水冷屏已停止。"+error;}
+                    if(active==Peripheral.MythCool)HubMessage(error??(pauseSaveFailed?"已停止，但暂停状态保存失败，请关闭启动恢复。":"已停止显示。再次发送后可恢复启动播放。"),error!=null?"Red":pauseSaveFailed?"Orange":"Dim");
                     else if(error!=null&&active==null&&!audioPage&&!catalogOpen)HubMessage("水冷屏已停止。"+error,"Orange");
                 }
                 else if(source==coolerLive&&!coolerStopping)
                 {
-                    bool saved=CoolerChoices.Save(source.Options);
+                    bool saved=CoolerChoices.Save(source.Options,coolerIdentity,false,source.Revision);
+                    if(!saved)coolerNotice="水冷屏已显示，但未能保存上次画面。";
                     if(active==Peripheral.MythCool)
                         HubMessage(saved?"":"已发送画面，但无法保存本机选项。",saved?"Dim":"Orange");
                 }
@@ -208,11 +190,23 @@ namespace NT1Desk
         void StopCooler()
         {
             if(coolerPlayer==null||coolerStopping)return;
+            // Stop is an explicit choice. Exiting, disconnecting, or losing
+            // the driver leaves the last successful send eligible for startup.
+            var previous=CoolerChoices.Read();
+            pauseSaveFailed=previous!=null&&previous.Matches(coolerIdentity)&&
+                !CoolerChoices.Save(previous.Scene,coolerIdentity,true,previous.Revision);
+            InterruptCooler();
+        }
+        void InterruptCooler()
+        {
+            CancelCoolerRestore();
+            if(coolerPlayer==null||coolerStopping)return;
             coolerStopping=true;coolerPlayer.Dispose();
             if(active==Peripheral.MythCool)UpdateHubFooter();
         }
         void CloseCooler()
         {
+            CancelCoolerRestore();
             DetachCoolerPreview();
             if(coolerPlayer!=null)
             {

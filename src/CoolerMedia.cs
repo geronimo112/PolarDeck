@@ -16,7 +16,8 @@ namespace NT1Desk
 
     internal sealed class CoolerPicture : ICoolerMedia
     {
-        readonly FileStream input;
+        internal const string Aurora="@polardeck-aurora";
+        readonly Stream input;
         readonly Image image;
         readonly int[] ends;
         int shown=-1;
@@ -27,18 +28,20 @@ namespace NT1Desk
             string ext=Path.GetExtension(file);
             return ".mp4".Equals(ext,StringComparison.OrdinalIgnoreCase)||".m4v".Equals(ext,StringComparison.OrdinalIgnoreCase);
         }
-        internal static ICoolerMedia Open(string file)
+        internal static ICoolerMedia Open(string file,CoolerPanel panel=null)
         {
+            if(file==Aurora)return new CoolerPicture(file);
             if(!CoolerDriver.LocalPath(file))throw new IOException("请选择本机磁盘上的图片、GIF 或 MP4 文件。");
             if(!File.Exists(file))throw new IOException("找不到这个文件，请重新选择素材。");
-            if(Video(file))return new CoolerVideo(file);
+            if(Video(file))return new CoolerVideo(file,panel??CoolerPanel.Default);
             return new CoolerPicture(file);
         }
         internal CoolerPicture(string file)
         {
             try
             {
-                input=new FileStream(file,FileMode.Open,FileAccess.Read,FileShare.Read|FileShare.Delete);
+                input=file==Aurora?typeof(CoolerPicture).Assembly.GetManifestResourceStream("Aurora.png"):
+                    new FileStream(file,FileMode.Open,FileAccess.Read,FileShare.Read|FileShare.Delete);
                 if(input.Length<8||input.Length>64*1024*1024)throw new InvalidDataException("图片或 GIF 需在 64 MB 以内。");
                 image=Image.FromStream(input,false,false);
                 if(!new[]{ImageFormat.Png,ImageFormat.Jpeg,ImageFormat.Gif,ImageFormat.Bmp}.Any(f=>f.Guid==image.RawFormat.Guid))

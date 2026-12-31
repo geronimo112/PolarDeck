@@ -26,7 +26,7 @@ namespace NT1Desk
         }
         // Exercise the real WPF close/cancel/show sequence and hidden HWND message.
         // Never display a test icon, activate a window or use the user's preferences.
-        static Desk OffscreenDesk(Preferences p,Simulated mic,FakeTray icon)
+        static Desk OffscreenDesk(Preferences p,Simulated mic,FakeTray icon,bool show=true)
         {
             U.Theme(p.Dark);
             var d=new Desk(mic,p){
@@ -34,7 +34,7 @@ namespace NT1Desk
                 ShowInTaskbar=false,ShowActivated=false,IsHitTestVisible=false,Focusable=false,
                 WindowStartupLocation=WindowStartupLocation.Manual,
                 Left=SystemParameters.VirtualScreenLeft-5500,Top=SystemParameters.VirtualScreenTop-4200};
-            d.Show();d.DispatchAll();
+            if(show){d.Show();d.DispatchAll();}
             return d;
         }
         void TestSetting(string path,FakeTray icon)

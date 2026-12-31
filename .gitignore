@@ -32,12 +32,16 @@
 !/packaging/*.ps1
 !/packaging/*.nsi
 !/packaging/CheckBinary.cs
+!/packaging/SetupWindow.cs
+!/packaging/SetupWindow.xaml
+!/packaging/Test-SetupWindow.cs
 !/packaging/PolarDeck.png
-!/packaging/Welcome.bmp
 
 !/docs/
 /docs/*
 !/docs/开发指南.md
+!/docs/本地测试指南.txt
+!/docs/测试进度.md
 !/docs/devices.json
 !/research/
 /research/*
@@ -49,6 +53,7 @@
 
 # Keep local settings, credentials, backups and compiled output out of subfolders too.
 **/Data/
+**/TestData/
 **/Components/
 **/out/
 **/bin/

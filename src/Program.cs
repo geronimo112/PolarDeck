@@ -26,19 +26,25 @@ namespace NT1Desk
         [STAThread]
         public static int Main(string[] args)
         {
-            if(args.Length>0&&args[0]==UpdateInstaller.Flag)return UpdateInstaller.Run(args);
+            if(args.Length>0&&args[0]==UpdateInstaller.Flag)return ReleaseInfo.LocalTest?2:UpdateInstaller.Run(args);
             if(args.Length==1&&args[0]==BoomWorker.Flag)
             {
                 int status=1;
                 var capture=new Thread(new ThreadStart(delegate{status=BoomWorker.Run();}));
                 capture.SetApartmentState(ApartmentState.MTA);capture.Start();capture.Join();return status;
             }
-            bool first;
+            bool first,login=LoginStart.IsLogin(args);
             using (var guard=new Mutex(true,ReleaseInfo.MutexName,out first))
             {
                 if(!first)
                 {
-                    if(!WakeExisting(WindowTitle))WakeExisting(ReleaseInfo.LegacyCaption);
+                    if(login)return 0;
+                    if(ReleaseInfo.LocalTest&&!WakeExisting(ReleaseInfo.Caption+" · 本地测试"))
+                    {
+                        MessageBox.Show("已有 PolarDeck 在运行。请先在原窗口按 Ctrl+Q 完全退出，再打开本地测试版。",
+                            "PolarDeck 本地测试",MessageBoxButton.OK,MessageBoxImage.Information);
+                    }
+                    else if(!ReleaseInfo.LocalTest&&!WakeExisting(WindowTitle))WakeExisting(ReleaseInfo.LegacyCaption);
                     return 0;
                 }
                 try
@@ -49,12 +55,14 @@ namespace NT1Desk
                     preferences.LoadLegacy();
                     preferences.Load();U.Theme(preferences.Dark);
                     var desk=new Desk(null,preferences);
+                    desk.ConfigureStartup();
                     desk.RememberProducts();
                     desk.EnableDevices();
-                    desk.EnableSoftwareUpdates();
+                    if(!ReleaseInfo.LocalTest)desk.EnableSoftwareUpdates();
                     app.SessionEnding+=delegate{desk.EndSession();};
-                    int status=app.Run(desk);
-                    if(status==0)desk.InstallOnExit();
+                    app.MainWindow=desk;
+                    int status=login&&desk.StartInTray()?app.Run():app.Run(desk);
+                    if(status==0&&!ReleaseInfo.LocalTest)desk.InstallOnExit();
                     return status;
                 }
                 catch(Exception ex)

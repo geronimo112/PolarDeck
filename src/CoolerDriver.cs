@@ -45,6 +45,7 @@ namespace NT1Desk
                 string full=Path.GetFullPath(file);
                 if(!String.Equals(file,full,StringComparison.OrdinalIgnoreCase)||
                     new DriveInfo(full.Substring(0,3)).DriveType!=DriveType.Fixed)return false;
+                if(File.Exists(full)&&(File.GetAttributes(full)&FileAttributes.ReparsePoint)!=0)return false;
                 for(var parent=new DirectoryInfo(Path.GetDirectoryName(full));parent!=null;parent=parent.Parent)
                     if((parent.Attributes&FileAttributes.ReparsePoint)!=0)return false;
                 return true;

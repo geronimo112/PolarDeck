@@ -11,10 +11,79 @@ namespace NT1Desk
 {
     internal sealed partial class Desk
     {
+        void CoolerClick(FrameworkElement host,string name)
+        {
+            LayoutAt(904,610);
+            var button=TooltipTests.Elements(host).OfType<Button>().Single(b=>
+                b.Content as string==name||AutomationProperties.GetName(b)==name);
+            AssertHub(button.IsEnabled&&button.IsVisible==host.IsVisible&&button.ActualWidth>0,"reachable LCD option "+name);
+            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        }
+        void CheckScreenEditor(Attached card,SimCooler mock,string art)
+        {
+            var previous=File.Exists(CoolerChoices.FileName)?File.ReadAllText(CoolerChoices.FileName):null;
+            CoolerClick(productHeader,"水冷型号");LayoutAt(904,610);
+            AssertHub(TooltipTests.Elements(overlay).OfType<ScrollViewer>().All(x=>x.ScrollableHeight<1),"appearance fits compact screen");
+            foreach(string group in new[]{"B-GT 系列","SYN 与 E 系列","V LCD 系列"})
+            {
+                CoolerClick(overlay,group);LayoutAt(904,610);
+                var illustrations=TooltipTests.Elements(overlay).OfType<Image>().ToArray();
+                AssertHub(illustrations.Length==4&&illustrations.All(x=>x.Source.IsFrozen&&x.Source.Width>100&&x.Source.Height>50&&
+                    x.ActualWidth>0&&x.ActualHeight>0),"four cooler illustrations "+group);
+            }
+            CoolerClick(overlay,"瓦尔基里 V360 LCD 白色款");
+            AssertHub(overlay==null&&card.Name=="瓦尔基里 V360 LCD 白色款"&&card.Model==DeviceModel.Cooler&&
+                card.Look.Key=="V360W"&&CoolerLook.Read(card.Profile.Panel,card.ScreenKey)==card.Look,"product selection changes no protocol");
+            var offline=known.Cards(new System.Collections.Generic.List<Attached>(),Peripheral.MythCool).Single();
+            AssertHub(offline.Name==card.Name&&offline.Remembered&&!offline.Ready&&!(GalleryCell(offline) is Button),"offline appearance stays read-only");
+            var screenIcon=((Image)ProductPicture(card.Kind,187,card.Model)).Source;
+            AssertHub(card.Model.Art=="MythCool.png"&&screenIcon is System.Windows.Media.Imaging.BitmapImage,"original LCD clock artwork");
+            foreach(var item in new[]{card,offline})
+            {
+                var tile=GalleryCell(item,true);
+                tile.Measure(new Size(258,211));tile.Arrange(new Rect(0,0,258,211));
+                var image=TooltipTests.Elements(tile).OfType<Image>().Single();
+                AssertHub(image.Source==screenIcon&&image.ActualHeight>0&&image.ActualWidth>0,
+                    "model selection keeps screen icon on "+(item.Remembered?"offline":"connected")+" card");
+            }
+            CoolerClick(productHeader,"水冷型号");CoolerClick(overlay,"使用面板名称");
+            AssertHub(card.Look==null&&card.Name==CoolerPanel.Default.Name,"restore detected name");
+            CoolerClick(productScroll,"翻页");CoolerClick(productScroll,"字体");
+            CoolerClick(productScroll,"衬线 · Georgia");CoolerClick(productScroll,"12 小时");LayoutAt(904,610);
+            ClickSwitch(SwitchByName(productScroll,"显示秒钟"),false);
+            AssertHub(coolerScene.ClockStyle==2&&coolerScene.Typeface==3&&coolerScene.TwelveHour&&!coolerScene.Seconds,"type and clock options");
+            CoolerClick(productScroll,"样式");CoolerClick(productScroll,"自定义水冷屏配色");LayoutAt(904,610);
+            var input=TooltipTests.Elements(overlay).OfType<TextBox>().Single();
+            input.Text="#C3ACFC";CoolerClick(overlay,"使用此颜色");
+            AssertHub(coolerScene.Palette==CoolerTheme.Custom&&coolerScene.CustomColor==0xc3acfc,"custom color");
+            CoolerClick(productScroll,"底图");CoolerClick(productScroll,"试用极光湖");
+            PumpUntil(()=>coolerFrame!=null&&coolerStart.IsEnabled);
+            AssertHub(coolerScene.Source==CoolerPicture.Aurora&&coolerDraft.SourceSize.Width>=320,"embedded wallpaper");
+            SetCoolerBackground(art);
+            PumpUntil(()=>coolerFrame!=null&&coolerDraft.Ready);LayoutAt(904,610);
+            var zoom=TooltipTests.Elements(productScroll).OfType<Rail>().Single(r=>AutomationProperties.GetName(r)=="底图缩放");
+            zoom.Nudge(48);PumpUntil(()=>coolerStart.IsEnabled);
+            AssertHub(coolerScene.Zoom==148&&coolerScene.Background==art&&coolerScene.Mode==CoolerMode.Clock,"zoom preview");
+            CoolerClick(productScroll,"重置取景");
+            CoolerClick(productScroll,"完整显示");CoolerClick(productScroll,"硬件监控");
+            CoolerClick(productScroll,"趋势");CoolerClick(productScroll,"底图");
+            AssertHub(coolerScene.Mode==CoolerMode.System&&coolerScene.SystemStyle==3&&coolerScene.ClockStyle==2&&coolerScene.Zoom==100&&
+                coolerScene.Background==art&&coolerScene.BackgroundFit==CoolerFit.Contain,"independent styles, shared background");
+            string gif=Path.Combine(DeviceFiles.Root,"animated.gif");
+            CoolerMediaTests.MakeGif(gif);SetCoolerBackground(gif);CoolerClick(productScroll,"裁切填满");
+            CoolerClick(productScroll,"30");PumpUntil(()=>coolerFrame!=null&&coolerStart.IsEnabled);
+            LayoutAt(904,610);
+            AssertHub(coolerScene.Fps==30&&productScroll.ScrollableHeight<1,"moving wallpaper and crop controls fit");
+            CoolerClick(productScroll,"移除");
+            AssertHub(coolerScene.Background==null&&mock.Writes==0&&mock.Claims==0&&mock.Frames==0&&
+                previous==(File.Exists(CoolerChoices.FileName)?File.ReadAllText(CoolerChoices.FileName):null),"preview-only changes preserve the last send");
+            coolerScene=new CoolerScene();coolerSection=0;PreviewCooler();DrawHub();
+            PumpUntil(()=>coolerFrame!=null&&coolerStart.IsEnabled);
+        }
         void CheckCoolerView()
         {
             var previous=attached;var savedKnown=known;var filter=galleryFilter;var wasScanned=scanned;
-            var probe=coolerProbe;var port=coolerPort;
+            var probe=coolerProbe;var port=coolerPort;var factory=createFeed;
             var screen=new SimCooler();
             var card=new Attached{Kind=Peripheral.MythCool,Ready=true,Recognized=true,State="USB 已连接",Receiver=SimCooler.Path};
             var art=Path.Combine(DeviceFiles.Root,"synthetic-waterblock.png");
@@ -29,6 +98,7 @@ namespace NT1Desk
                 known=new KnownProducts();attached=new[]{card}.ToList();scanned=true;
                 coolerScene=new CoolerScene();
                 coolerProbe=p=>screen.Identity;coolerPort=p=>screen;
+                createFeed=s=>new CoolerFeed(s,()=>new CoolerStats{Cpu=52,Gpu=40,Degrees=48,Ram=37});
                 active=null;galleryFilter=Peripheral.MythCool;known.Observe(attached);
                 DrawHub();CheckHubLayout();
                 AssertHub(TooltipTests.Elements(hubHost).OfType<Image>().Single().Source!=null,"LCD picture");
@@ -40,6 +110,7 @@ namespace NT1Desk
                 AssertHub(productScroll.ScrollableHeight<1,"clock fits compact height");
                 AssertHub(active==Peripheral.MythCool&&coolerStart.IsEnabled&&screen.Writes==0&&current==null&&edit==null&&
                     hubReset==null&&hubLibrary==null&&!HubDirty,"isolated clock preview");
+                CheckScreenEditor(card,screen,art);
                 CoolerVisibility(false);
                 AssertHub(coolerDraft==null&&coolerFrame==null,"hidden preview releases decoder");
                 CoolerVisibility(true);PumpUntil(()=>coolerFrame!=null);
@@ -84,9 +155,11 @@ namespace NT1Desk
                 AssertHub(!hubReading&&coolerPlayer!=null&&coolerLive==coolerDraft,"return to active preview");
                 StopCooler();PumpUntil(()=>coolerPlayer==null);
                 AssertHub(screen.Releases==1&&!screen.claimed&&coolerStart.IsEnabled,"stop releases both interfaces");
+                var previousSend=File.ReadAllBytes(CoolerChoices.FileName);
                 screen.ShortWrite=true;
                 PlayCooler();PumpUntil(()=>coolerPlayer==null);
                 AssertHub(!coolerStart.IsEnabled&&screen.Releases==2&&coolerError!=null,"failed write blocks retry until re-read");
+                AssertHub(previousSend.SequenceEqual(File.ReadAllBytes(CoolerChoices.FileName)),"failed write keeps the paused state");
                 int count=screen.Frames;
                 coolerProbe=delegate{throw new IOException("模拟占用");};
                 ReadCooler();PumpUntil(()=>!hubReading);
@@ -102,7 +175,7 @@ namespace NT1Desk
             }
             finally
             {
-                CloseCooler();coolerProbe=probe;coolerPort=port;coolerIdentity=null;coolerScene=null;coolerError=null;
+                CloseCooler();coolerProbe=probe;coolerPort=port;createFeed=factory;coolerIdentity=null;coolerScene=null;coolerError=null;
                 known=savedKnown;attached=previous;galleryFilter=filter;scanned=wasScanned;active=null;activePath=null;hubReading=false;hubNotice="";
                 DrawHub();
             }

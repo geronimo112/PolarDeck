@@ -11,7 +11,7 @@ namespace NT1Desk
     internal sealed class CoolerVideo : ICoolerMedia
     {
         const int Video=-4,All=-2;
-        const string Failed="无法解码这段视频。请使用本机支持的 H.264 MP4（建议 320 × 240）。";
+        const string Failed="无法解码这段视频。请使用本机支持的 H.264 MP4。";
         static Guid Processing=new Guid("0f81da2c-b537-4672-a8b2-a681b17307a3");
         static Guid Major=new Guid("48eba18e-f8c9-4687-bf11-0a74c9f96a8f");
         static Guid Subtype=new Guid("f7e34c9a-42e8-4714-b74b-cb29d72c35e5");
@@ -89,7 +89,7 @@ namespace NT1Desk
         Bitmap frame;
         int width,height,stride;
         long origin=-1,firstStamp,next;
-        internal CoolerVideo(string file)
+        internal CoolerVideo(string file,CoolerPanel panel)
         {
             try
             {
@@ -115,7 +115,7 @@ namespace NT1Desk
                     attrs.SetGuid(ref Major,ref VideoType);attrs.SetGuid(ref Subtype,ref Rgb32);
                     // Resize in the video processor. Preserve enough detail for
                     // both portrait and landscape crops, without upscaling.
-                    double scale=Math.Min(1,Math.Min(960.0/Math.Max(w,h),320.0/Math.Min(w,h)));
+                    double scale=Math.Min(1,Math.Min(960.0/Math.Max(w,h),Math.Max(panel.Width,panel.Height)/(double)Math.Min(w,h)));
                     if(scale<1)
                     {
                         int dw=Math.Max(2,(int)(w*scale)&~1),dh=Math.Max(2,(int)(h*scale)&~1);

@@ -33,14 +33,28 @@ namespace NT1Desk
             return info.ProductName==ReleaseInfo.Product&&info.CompanyName==ReleaseInfo.Developer&&
                 info.ProductVersion==version&&(description==null||info.FileDescription==description);
         }
+        // Installation is per user. The verified parent process determines
+        // the directory; the registry can corroborate it, never redirect it.
+        internal static bool RegisteredHome(string home,string registered,string uninstall,string binary)
+        {
+            if(String.IsNullOrEmpty(home)||home.Length<4||!Char.IsLetter(home[0])||home[1]!=':'||home[2]!='\\'||
+               !Same(home,registered)||!Same(binary,ReleaseInfo.FileVersion))return false;
+            var path=Path.Combine(home,"Uninstall.exe");
+            return Same(uninstall,"\""+path+"\"")&&Same(Path.GetFullPath(home),home);
+        }
         static void ValidateHome(string home)
         {
             string exe=Path.Combine(home,App);
             SignedUpdate.Require(NormalFolder(home)&&File.Exists(exe)&&(File.GetAttributes(exe)&FileAttributes.ReparsePoint)==0);
             SignedUpdate.Require(Matches(exe,ReleaseInfo.Version,ReleaseInfo.Product+" · "+ReleaseInfo.Edition));
             if(ReleaseInfo.Portable)return;
-            string fixedHome=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Programs","PolarDeck");
-            SignedUpdate.Require(Same(home,fixedHome)&&Same(Registry.GetValue(RegistryPath,"InstallLocation",null) as string,home));
+            SignedUpdate.Require(RegisteredHome(home,Registry.GetValue(RegistryPath,"InstallLocation",null) as string,
+                Registry.GetValue(RegistryPath,"UninstallString",null) as string,
+                Registry.GetValue(RegistryPath,"BinaryVersion",null) as string));
+            for(var folder=Directory.GetParent(home);folder!=null;folder=folder.Parent)
+                SignedUpdate.Require((folder.Attributes&FileAttributes.ReparsePoint)==0);
+            var uninstaller=Path.Combine(home,"Uninstall.exe");
+            SignedUpdate.Require(File.Exists(uninstaller)&&(File.GetAttributes(uninstaller)&FileAttributes.ReparsePoint)==0);
         }
         internal static bool CanUpdate()
         {

@@ -99,6 +99,15 @@ namespace NT1Desk
         {
             Func<string,bool> contains=label=>TooltipTests.Elements(overlay).OfType<TextBlock>()
                 .Any(t=>t.Text!=null&&t.Text.Contains(label));
+            if(ReleaseInfo.LocalTest)
+            {
+                AssertHub(softwareButton!=null&&AutomationProperties.GetName(softwareButton)=="本地测试说明","local test entry");
+                EnableSoftwareUpdates();
+                CheckSoftwareUpdate();LayoutAt(904,610);
+                AssertHub(updateTimer==null&&softwareStop==null&&contains("本版不检查")&&!contains("正在检查新版本"),
+                    "local builds stay off the release channel");
+                Dismiss();return;
+            }
             AssertHub(softwareStop==null&&TooltipTests.Elements(hubHost).OfType<Button>()
                 .Any(b=>AutomationProperties.GetName(b)=="检查 PolarDeck 软件更新"),"manual software check entry");
             var newer=SoftwareReleaseTests.Example("99.1.2");

@@ -24,11 +24,20 @@ namespace NT1Desk
         internal bool Recognized;
         internal bool ReceiverOnly{get{return Kind==Peripheral.Atk&&!Ready&&!Recognized&&!WiredMouse&&!Remembered;}}
         internal bool Remembered;
+        internal string ScreenKey;
+        internal CoolerLook Look;
+        internal void IdentifyScreen(CoolerIdentity id)
+        {
+            Model=DeviceModel.ForPanel(id.Panel);ScreenKey=id.Binding;
+            Look=CoolerLook.Read(id.Panel,ScreenKey);
+        }
         internal string Name
         {
             get
             {
                 if(ReceiverOnly)return "ATK 8K 接收器";
+                if(Kind==Peripheral.MythCool&&!Recognized&&!Ready&&!Remembered)return "USB 副屏";
+                if(Kind==Peripheral.MythCool&&Look!=null)return Look.Title;
                 return Profile.Title;
             }
         }
@@ -241,7 +250,7 @@ namespace NT1Desk
                         }
                     }
                     Attached.MergeTransports(list);
-                    Func<Attached,string> identity=x=>x.Profile.Id+x.Name+x.State+x.Receiver+x.ReceiverPresent+x.ReceiverPath;
+                    Func<Attached,string> identity=x=>x.Profile.Id+x.Name+x.State+x.Receiver+x.ReceiverPresent+x.ReceiverPath+x.ScreenKey;
                     string warning=result.Warning;
                     bool changed=!scanned||warning!=scanWarning||!list.Select(identity).SequenceEqual(attached.Select(identity));
                     scanWarning=warning;
@@ -251,6 +260,7 @@ namespace NT1Desk
                         newMouse=list.FirstOrDefault(x=>x.Kind==Peripheral.Atk&&oldMouse.Model!=null&&x.Model==oldMouse.Model);
                     bool switchMouse=newMouse!=null&&oldMouse.Receiver!=newMouse.Receiver;
                     attached=list;scanned=true;known.Observe(list);
+                    RestoreAfterScan();
                     CheckLinkListener();
                     if(active==null)
                     {
@@ -271,6 +281,13 @@ namespace NT1Desk
                         ReadProduct();WatchMouse();return;
                     }
                     if(active==Peripheral.Rode||hubReading||hubWriting)return;
+                    if(active==Peripheral.MythCool&&ActiveCard!=null&&ActiveCard.ScreenKey!=null&&coolerIdentity!=null&&
+                        ActiveCard.ScreenKey!=coolerIdentity.Binding)
+                    {
+                        if(overlay!=null)Dismiss();
+                        CancelCoolerRestore();InterruptCooler();coolerIdentity=null;coolerScene=null;
+                        ReturnToDevices();HubMessage("水冷屏已更换，请重新进入并核对设备。","Orange");return;
+                    }
                     if(active==Peripheral.MelGeek&&current!=null&&ActiveCard!=null&&ActiveCard.Profile!=current.Profile)
                     {
                         if(overlay!=null)Dismiss();
@@ -281,7 +298,7 @@ namespace NT1Desk
                     hubMissing=missing;
                     if(missing)
                     {
-                        if(active==Peripheral.MythCool){coolerIdentity=null;StopCooler();}
+                        if(active==Peripheral.MythCool){coolerIdentity=null;InterruptCooler();}
                         StopKeyAdjustment();
                         CancelChanges();
                         HubMessage("USB 已断开，重连后会重新读取。","Orange");

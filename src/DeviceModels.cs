@@ -32,7 +32,13 @@ namespace NT1Desk
         internal static readonly DeviceModel Headset=new DeviceModel(Peripheral.Razer,"BlackShark-V2-Pro-2023",
             "Razer BlackShark V2 Pro","BlackShark",null,0x0555);
         internal static readonly DeviceModel Mic=new DeviceModel(Peripheral.Rode,"NT1-5th","RØDE NT1 5th","NT1",null,0x54);
-        internal static readonly DeviceModel Cooler=new DeviceModel(Peripheral.MythCool,"MythCool-MCVKA03","Myth.Cool 水冷屏","MythCool",null,0x9132);
+        internal readonly CoolerPanel Panel;
+        DeviceModel(CoolerPanel panel):this(Peripheral.MythCool,(panel.Tested?"MythCool-":"Valkyrie-")+panel.Code,
+            panel.Name,"MythCool",null,0x9132)
+        {Panel=panel;}
+        internal static readonly DeviceModel[] Coolers=CoolerPanel.All.Select(p=>new DeviceModel(p)).ToArray();
+        internal static readonly DeviceModel Cooler=Coolers[0];
+        internal static DeviceModel ForPanel(CoolerPanel panel){return Coolers.Single(m=>m.Panel==panel);}
         internal static readonly DeviceModel[] Keyboards={GL,UltraPlus,Ultra,ProPlus,Pro};
 
         // ATK Hub 54H20 / PAW3950 Ultra. The shared dongle PID does not
@@ -47,7 +53,7 @@ namespace NT1Desk
             Mouse("X1-Extreme-2","X1 EXTREME 2.0","X1Extreme","x1",0x11e5,9,false,true),
             Mouse("X1-Extreme-GT","X1 EXTREME GT","X1GT","x1",0x120b,22,false,true)
         };
-        internal static readonly DeviceModel[] All=Keyboards.Concat(Mice).Concat(new[]{Headset,Mic,Cooler}).ToArray();
+        internal static readonly DeviceModel[] All=Keyboards.Concat(Mice).Concat(new[]{Headset,Mic}).Concat(Coolers).ToArray();
         internal static DeviceModel Default(Peripheral kind)
         {
             switch(kind)

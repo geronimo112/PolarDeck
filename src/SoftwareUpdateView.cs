@@ -9,7 +9,16 @@ namespace NT1Desk
 {
     internal sealed partial class Desk
     {
-        void CheckSoftwareUpdate(){ShowSoftwareUpdate(SoftwareRelease.Check);}
+        void CheckSoftwareUpdate()
+        {
+            if(ReleaseInfo.LocalTest)
+            {
+                ShowSheet("本地测试版",U.V(U.Paragraph("基于 "+ReleaseInfo.Version+"，独立保存测试设置。本版不检查、下载或安装软件更新。"),
+                    U.Above(U.Paragraph("测试完毕按 Ctrl+Q 完全退出，即可重新使用原版。开启过本版开机自启时，请先在应用设置中关闭。",13,"Dim"),10)),436);
+                return;
+            }
+            ShowSoftwareUpdate(SoftwareRelease.Check);
+        }
         void ShowSoftwareUpdate(Func<CancellationToken,SoftwareRelease> lookup)
         {
             var icon=new Image{Source=Icon,Width=44,Height=44};

@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 
@@ -10,15 +11,30 @@ namespace NT1Desk
     internal interface ICoolerWire : IDisposable
     {
         byte[] Feature(byte[] request,bool read);
-        void OpenVideo();
+        void OpenVideo(CoolerIdentity identity);
         int WriteFrame(byte[] frame);
     }
 
     internal sealed class CoolerIdentity
     {
         internal readonly string Path;
+        internal readonly CoolerPanel Panel;
         readonly string panel;
-        internal CoolerIdentity(string path,string identity){Path=path;panel=identity;}
+        internal CoolerIdentity(string path,string identity)
+        {
+            Path=path;panel=identity;Panel=CoolerPanel.Match(panel);
+            if(Panel==null)throw new InvalidDataException("未适配的水冷屏编号或分辨率，已停止通信。");
+        }
+        // Only a local comparison token survives a restart. No HID paths or
+        // serial strings are written to the settings file.
+        internal string Binding
+        {
+            get
+            {
+                using(var hash=SHA256.Create())
+                    return Convert.ToBase64String(hash.ComputeHash(Encoding.ASCII.GetBytes("PolarDeck/LCD/"+panel)));
+            }
+        }
         internal bool Same(CoolerIdentity other)
         {
             return other!=null&&String.Equals(Path,other.Path,StringComparison.OrdinalIgnoreCase)&&panel==other.panel;
@@ -27,8 +43,6 @@ namespace NT1Desk
 
     internal sealed class CoolerProtocol
     {
-        internal const int Width=320,Height=240;
-        const string Prefix="MCVKA030320*0240S";
         readonly ICoolerWire port;
         readonly string path;
         readonly CancellationToken cancel;
@@ -72,10 +86,8 @@ namespace NT1Desk
             var block=new byte[32];
             for(int i=0;i<32;i+=8)
                 Buffer.BlockCopy(Query(0xf5,0,0x1f,(byte)(0xe0+i)),1,block,i,8);
-            bool valid=block[0]==0x5a&&block[1]==0xa5&&block[2]==26&&
-                Encoding.ASCII.GetString(block,3,Prefix.Length)==Prefix;
-            for(int i=20;i<29;i++)valid&=block[i]>='0'&&block[i]<='9';
-            if(!valid)throw new InvalidDataException("这块屏幕不是已适配的 MCVKA03 320 × 240，已停止通信。");
+            if(block[0]!=0x5a||block[1]!=0xa5||block[2]!=26)
+                throw new InvalidDataException("水冷屏型号记录不完整，请重新检测。");
             return new CoolerIdentity(path,Encoding.ASCII.GetString(block,3,26));
         }
         void Verify(CoolerIdentity expected)
@@ -105,11 +117,13 @@ namespace NT1Desk
         internal void Start(CoolerIdentity expected,byte[] first)
         {
             if(active!=null)throw new InvalidOperationException();
-            CoolerFrame.Validate(first);
+            if(expected==null)throw new IOException("请先核对水冷屏型号。");
+            var panel=expected.Panel;
+            CoolerFrame.Validate(first,panel);
             cancel.ThrowIfCancellationRequested();
             Verify(expected);
             // Claim and check both functions before changing any display state.
-            port.OpenVideo();
+            port.OpenVideo(expected);
             Verify(expected);
             cancel.ThrowIfCancellationRequested();
             active=expected;
@@ -130,9 +144,9 @@ namespace NT1Desk
             Video(0xc555,0xa6,4,0);
             KeepAlive();
             Video(0xc558,0xa6,3,3);
-            // UYVY input, panel timing VIC 148. Never infer timing from PID.
-            Video(0xc555,0xa6,1,1,0x40,0,0xf0,0x22,0);
-            Video(0xc557,0xa6,2,0x94,0,1,0x40,0,0xf0);
+            byte wh=(byte)(panel.Width>>8),wl=(byte)panel.Width,hh=(byte)(panel.Height>>8),hl=(byte)panel.Height;
+            Video(0xc555,0xa6,1,wh,wl,hh,hl,0x22,0);
+            Video(0xc557,0xa6,2,panel.Vic,0,wh,wl,hh,hl);
             Video(0xc555,0xa6,4,1,0);
             Register(0xf24e,0);
             KeepAlive();Read(0xf242);
@@ -148,12 +162,14 @@ namespace NT1Desk
         {
             if(port.WriteFrame(frame)!=frame.Length)throw new IOException("水冷屏画面传输不完整，已停止发送。");
         }
-        internal void Send(byte[] frame)
+        internal void Send(byte[] frame,bool changingScene=false)
         {
             if(!running)throw new InvalidOperationException();
-            CoolerFrame.Validate(frame);
+            CoolerFrame.Validate(frame,active.Panel);
             cancel.ThrowIfCancellationRequested();
+            if(changingScene)Verify(active);
             Transfer(frame);
+            if(changingScene)KeepAlive();
         }
         internal void Stop()
         {
@@ -169,23 +185,29 @@ namespace NT1Desk
 
     internal static class CoolerFrame
     {
-        internal const int Pixels=CoolerProtocol.Width*CoolerProtocol.Height;
-        internal const int Length=16+Pixels*2;
-        static readonly byte[] Head={255,0,0,0,0,0x14,0,0xf0};
+        internal static int Pixels{get{return CoolerPanel.Default.Pixels;}}
+        internal static int Length{get{return CoolerPanel.Default.FrameSize;}}
         static readonly byte[] Tail={255,0xc0,0,0,0,0,0,0};
-        internal static void Validate(byte[] data)
+        internal static void Validate(byte[] data,CoolerPanel panel=null)
         {
-            if(data==null||data.Length!=Length)throw new InvalidDataException("水冷屏画面大小不符。");
-            for(int i=0;i<8;i++)if(data[i]!=Head[i]||data[Length-8+i]!=Tail[i])
+            panel=panel??CoolerPanel.Default;
+            if(data==null||data.Length!=panel.FrameSize)throw new InvalidDataException("水冷屏画面大小不符。");
+            if(data[0]!=255||data[1]!=0||data[2]!=0||data[3]!=0||data[4]!=0||
+                (data[5]<<4|data[6]>>4)!=panel.Width||((data[6]&15)<<8|data[7])!=panel.Height)
+                throw new InvalidDataException("水冷屏画面分辨率不符。");
+            for(int i=0;i<8;i++)if(data[data.Length-8+i]!=Tail[i])
                 throw new InvalidDataException("水冷屏画面格式不符。");
         }
         // Pre-composited, top-down BGRA -> BT.601 limited range 4:2:2.
         // Average the two chroma samples before rounding. Reuse the USB buffer.
-        internal static void Encode(byte[] bgra,byte[] packet)
+        internal static void Encode(byte[] bgra,byte[] packet,CoolerPanel panel=null)
         {
-            if(bgra==null||bgra.Length!=Pixels*4||packet==null||packet.Length!=Length)
-                throw new InvalidDataException("水冷屏画面需要 320 × 240 像素。");
-            Head.CopyTo(packet,0);Tail.CopyTo(packet,Length-8);
+            panel=panel??CoolerPanel.Default;
+            if(bgra==null||bgra.Length!=panel.Pixels*4||packet==null||packet.Length!=panel.FrameSize)
+                throw new InvalidDataException("水冷屏画面需要 "+panel.Size+" 像素。");
+            packet[0]=255;packet[1]=packet[2]=packet[3]=packet[4]=0;
+            packet[5]=(byte)(panel.Width>>4);packet[6]=(byte)((panel.Width<<4)|(panel.Height>>8));packet[7]=(byte)panel.Height;
+            Tail.CopyTo(packet,packet.Length-8);
             for(int i=0,j=8;i<bgra.Length;i+=8,j+=4)
             {
                 int b=bgra[i],g=bgra[i+1],r=bgra[i+2],b1=bgra[i+4],g1=bgra[i+5],r1=bgra[i+6];

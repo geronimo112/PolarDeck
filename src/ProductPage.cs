@@ -83,7 +83,12 @@ namespace NT1Desk
             var tools=U.H();
             if(type==Peripheral.MythCool)
             {
-                tools.Children.Add(U.Right(U.Text("MCVKA03   ·   USB",13,"Dim"),16));
+                var panel=chosen!=null&&chosen.Recognized?chosen.Profile.Panel:null;
+                tools.Children.Add(U.Right(U.Text(panel==null?"USB":panel.Code+(panel.Tested?"   ·   USB":"   ·   待实测"),
+                    13,panel!=null&&!panel.Tested?"Orange":"Dim"),12));
+                var appearance=U.Btn("水冷型号",CoolerLookDialog,"Clear","Blue","选择冷排型号和颜色，仅更改本机显示名称");
+                appearance.IsEnabled=chosen!=null&&chosen.ScreenKey!=null;
+                tools.Children.Add(U.Right(appearance,7));
                 tools.Children.Add(U.Btn("USB 驱动",CoolerDriverDialog,"Control","Ink"));
             }
             if(current!=null)

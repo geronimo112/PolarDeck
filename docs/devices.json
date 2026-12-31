@@ -2,7 +2,8 @@
   "schemaVersion": 1,
   "product": "PolarDeck",
   "developer": "n0rTh",
-  "release": "1.0.0-beta.5",
+  "release": "1.0.0-beta.6",
+  "localTest": {"published":false,"build":"build.ps1 -LocalTest -Test","program":"out/preview/PolarDeck.Test.exe","softwareUpdates":false,"loginStartDefault":false,"resumeAfterSuccessfulSend":true},
   "repository": "https://github.com/geronimo112/PolarDeck",
   "softwareUpdates": {
     "source": "https://github.com/geronimo112/PolarDeck/releases",
@@ -49,12 +50,28 @@
     "MythCool": {
       "category": "cooler_display",
       "usb": {"vid":"345F","pid":"9132","version":"0110","interface":"00","page":"FF00","usage":"0001","bytes":9,"reportType":"feature","manufacturer":"USB Display","name":"usb extscreen"},
-      "video": {"interface":"03","endpoint":"04","transport":"libusb-win32","format":"UYVY","width":320,"height":240,"vic":148},
-      "guards": ["single HID", "MCVKA03 panel record and exact dimensions", "same USB serial across HID and bulk", "verified system driver and interface descriptor", "EDID checksum and command completion", "explicit send only"],
-      "features": ["clock","system_load","nvidia_gpu_optional","image","gif","mp4","rotation","software_brightness","preview","tray_playback","local_driver_backup"],
+      "brand":"VALKYRIE 瓦尔基里",
+      "appearanceSelection":"manual, visual only",
+      "appearances":[
+        {"key":"V360W","label":"V360 LCD 白色款","fans":3,"color":"white"},
+        {"key":"V360B","label":"V360 LCD 黑色款","fans":3,"color":"black"},
+        {"key":"V240W","label":"V240 LCD 白色款","fans":2,"color":"white"},
+        {"key":"V240B","label":"V240 LCD 黑色款","fans":2,"color":"black"},
+        {"key":"B360W","label":"B360-GT 白色款","fans":3,"color":"white"},
+        {"key":"B360B","label":"B360-GT 黑色款","fans":3,"color":"black"},
+        {"key":"B240W","label":"B240-GT 白色款","fans":2,"color":"white"},
+        {"key":"B240B","label":"B240-GT 黑色款","fans":2,"color":"black"},
+        {"key":"E360W","label":"E360 白色款","fans":3,"color":"white"},
+        {"key":"S360B","label":"SYN 360 黑色款","fans":3,"color":"black"},
+        {"key":"S240W","label":"SYN 240 白色款","fans":2,"color":"white"},
+        {"key":"S240B","label":"SYN 240 黑色款","fans":2,"color":"black"}
+      ],
+      "video": {"interface":"03","endpoint":"04","transport":"libusb-win32","format":"UYVY","timing":"exact panel, width, height and vic in profiles"},
+      "guards": ["single HID", "exact panel record and dimensions", "same USB serial across HID and bulk", "verified system driver and interface descriptor", "EDID checksum and command completion", "explicit send or startup replay of confirmed scene only"],
+      "features": ["clock","system_load","nvidia_gpu_optional","image","gif","mp4","rotation","software_brightness","preview","tray_playback","local_driver_backup","startup_resume","face_gallery","typography","custom_color","custom_backdrop","manual_retail_identity"],
       "excluded": ["pump","fan","flash_write","speaker","firmware"],
-      "source": ["src/CoolerUsb.cs","src/CoolerProtocol.cs","src/CoolerPlayer.cs","src/CoolerDriver.cs","src/CoolerDriverView.cs","src/CoolerState.cs","src/CoolerView.cs","src/CoolerCanvas.cs","src/CoolerSensors.cs","src/CoolerMedia.cs","src/CoolerVideo.cs"],
-      "tests": ["tests/CoolerTests.cs","tests/CoolerViewTests.cs"]
+      "source": ["src/CoolerPanel.cs","src/CoolerUsb.cs","src/CoolerProtocol.cs","src/CoolerPlayer.cs","src/CoolerDriver.cs","src/CoolerDriverView.cs","src/CoolerChoices.cs","src/CoolerRestore.cs","src/CoolerState.cs","src/CoolerView.cs","src/CoolerLook.cs","src/CoolerLookView.cs","src/CoolerStyleView.cs","src/CoolerTheme.cs","src/CoolerCanvas.cs","src/CoolerClocks.cs","src/CoolerMeters.cs","src/CoolerSensors.cs","src/CoolerMedia.cs","src/CoolerVideo.cs","src/CoolerCrop.cs","src/LoginStart.cs","src/Residence.cs"],
+      "tests": ["tests/CoolerTests.cs","tests/CoolerViewTests.cs","tests/CoolerMediaTests.cs","tests/CoolerPanelTests.cs","tests/CoolerStartupTests.cs","tests/LoginTests.cs"]
     },
     "Rode": {
       "category": "microphone",
@@ -81,6 +98,13 @@
     {"id":"X1-Extreme-GT","kind":"Atk","title":"ATK X1 EXTREME GT","pid":"120B","mid":22,"buttons":5,"dpiLight":true,"art":"X1GT.png","firmware":"x1","evidence":"simulation"},
     {"id":"BlackShark-V2-Pro-2023","kind":"Razer","title":"Razer BlackShark V2 Pro","pid":"0555","art":"BlackShark.png","firmware":null,"evidence":"hardware","checkedConnection":"2.4 GHz"},
     {"id":"NT1-5th","kind":"Rode","title":"RØDE NT1 5th","pid":"0054","art":"NT1.png","firmware":null,"evidence":"hardware","checkedConnection":"USB"},
-    {"id":"MythCool-MCVKA03","kind":"MythCool","title":"Myth.Cool 水冷屏","pid":"9132","art":"MythCool.png","firmware":null,"evidence":"hardware","checkedConnection":"USB"}
+    {"id":"MythCool-MCVKA03","kind":"MythCool","title":"瓦尔基里 水冷屏 A03","pid":"9132","art":"MythCool.png","firmware":null,"panel":"MCVKA03","width":320,"height":240,"vic":148,"evidence":"hardware","checkedConnection":"USB"},
+    {"id":"Valkyrie-MCVKA01","kind":"MythCool","title":"瓦尔基里 圆屏 A01","pid":"9132","art":"MythCool.png","firmware":null,"panel":"MCVKA01","width":480,"height":480,"vic":143,"evidence":"simulation"},
+    {"id":"Valkyrie-MCVKA05","kind":"MythCool","title":"瓦尔基里 方屏 A05","pid":"9132","art":"MythCool.png","firmware":null,"panel":"MCVKA05","width":480,"height":480,"vic":143,"evidence":"simulation"},
+    {"id":"Valkyrie-MCVKA12","kind":"MythCool","title":"瓦尔基里 方屏 A12","pid":"9132","art":"MythCool.png","firmware":null,"panel":"MCVKA12","width":480,"height":480,"vic":143,"evidence":"simulation"},
+    {"id":"Valkyrie-MCVKA02","kind":"MythCool","title":"瓦尔基里 水冷屏 A02","pid":"9132","art":"MythCool.png","firmware":null,"panel":"MCVKA02","width":240,"height":320,"vic":147,"evidence":"simulation"},
+    {"id":"Valkyrie-MCVKA08","kind":"MythCool","title":"瓦尔基里 水冷屏 A08","pid":"9132","art":"MythCool.png","firmware":null,"panel":"MCVKA08","width":240,"height":320,"vic":147,"evidence":"simulation"},
+    {"id":"Valkyrie-MCVKA09","kind":"MythCool","title":"瓦尔基里 水冷屏 A09","pid":"9132","art":"MythCool.png","firmware":null,"panel":"MCVKA09","width":240,"height":320,"vic":147,"evidence":"simulation"},
+    {"id":"Valkyrie-MCVKA07","kind":"MythCool","title":"瓦尔基里 水冷屏 A07","pid":"9132","art":"MythCool.png","firmware":null,"panel":"MCVKA07","width":480,"height":272,"vic":159,"evidence":"simulation"}
   ]
 }

@@ -19,7 +19,7 @@ namespace NT1Desk
     internal sealed class Preferences
     {
         public bool Dark,Live;
-        public bool GateFocus=true,Resident=true;
+        public bool GateFocus=true,Resident=true,ResumeCooler=true;
         public int Rate=1;
         public int Seconds=12;
         // 0 manual, 1 notify, 2 download and install at a normal exit.
@@ -49,6 +49,7 @@ namespace NT1Desk
                 Seconds=lines.Contains("24s")?24:12;
                 GateFocus=!lines.Contains("full-scale");
                 Resident=!lines.Contains("exit-on-close");
+                ResumeCooler=!lines.Contains("cooler-manual");
                 UpdateMode=lines.Contains("updates-manual")?0:lines.Contains("updates-on-exit")?2:1;
                 string check=lines.FirstOrDefault(line=>line.StartsWith("checked=",StringComparison.Ordinal));
                 if(check!=null)Int64.TryParse(check.Substring(8),System.Globalization.NumberStyles.None,
@@ -62,7 +63,7 @@ namespace NT1Desk
         {
             Directory.CreateDirectory(Path.GetDirectoryName(FileName));
             File.WriteAllLines(FileName,new[]{Dark?"dark":"light",Live?"live":"manual",Rate==0?"low":Rate==2?"high":"normal",Seconds+"s",GateFocus?"thresholds":"full-scale",Resident?"tray":"exit-on-close",
-                UpdateMode==0?"updates-manual":UpdateMode==2?"updates-on-exit":"updates-notify",
+                ResumeCooler?"cooler-resume":"cooler-manual",UpdateMode==0?"updates-manual":UpdateMode==2?"updates-on-exit":"updates-notify",
                 "checked="+LastReleaseCheck.ToString(System.Globalization.CultureInfo.InvariantCulture),"release="+KnownRelease});
         }
     }
@@ -105,7 +106,7 @@ namespace NT1Desk
         {
             prefs=settings;draft=original.Copy();
             engine=supplied??new Engine(PostDevice);
-            Title=Program.WindowTitle;
+            Title=Program.WindowTitle+(ReleaseInfo.LocalTest?" · 本地测试":"");
             Icon=Mark.Bitmap(64);
             FontFamily=U.Typeface;FontSize=14;UseLayoutRounding=true;
             TextOptions.SetTextFormattingMode(this,TextFormattingMode.Display);
@@ -128,7 +129,7 @@ namespace NT1Desk
                 if(maximize!=null)maximize.Content=U.Icon(WindowState==WindowState.Maximized?"restore":"max","Muted",14);
                 UpdatePolling();
             };
-            Loaded+=delegate{if(!started){started=true;engine.Start();HubVisibilityChanged();}};
+            Loaded+=delegate{BeginDesk();};
             PreviewKeyDown+=Shortcut;
             PreviewKeyUp+=CaptureUp;
             Closing+=ClosingDesk;

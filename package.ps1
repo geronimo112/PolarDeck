@@ -86,11 +86,12 @@ try {
     $sourceFiles=@(
         '.gitignore','.gitattributes','README.md','AGENTS.md','使用指南.txt','使用说明.md','麦克风使用说明.md','THIRD-PARTY.txt',
         'build.ps1','package.ps1','research/设备适配与验证.md','research/键盘产品图.md',
-        'docs/devices.json','docs/开发指南.md',
+        'docs/devices.json','docs/开发指南.md','docs/本地测试指南.txt','docs/测试进度.md',
         'packaging/Installer.ps1','packaging/Test-Installer.ps1','packaging/Test-Update.ps1','packaging/Sign-Update.ps1',
         'packaging/PolarDeck.nsi','packaging/CheckBinary.cs',
-        'packaging/PolarDeck.png','packaging/Welcome.bmp',
-        'src/Theme.xaml','src/app.manifest','src/tables.txt','src/PolarDeck.ico',
+        'packaging/SetupWindow.cs','packaging/SetupWindow.xaml','packaging/Test-SetupWindow.cs',
+        'packaging/PolarDeck.png',
+        'src/Theme.xaml','src/app.manifest','src/tables.txt','src/PolarDeck.ico','src/Aurora.png',
         'src/NT1-black.png','src/Duckbill.png','src/BlackShark.png','src/Made68.png','src/ClearBar.png'
     )
     foreach ($folder in @('src','tests','src/models','预览')) {

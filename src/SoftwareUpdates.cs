@@ -24,7 +24,7 @@ namespace NT1Desk
         bool NewVersion {get{return softwareLatest!=null&&softwareLatest.CompareTo(SoftwareRelease.Current)>0;}}
         string UpdateLabel
         {
-            get{return preparedUpdate!=null?"更新就绪":downloadingSoftware?"正在下载":NewVersion?"发现新版":"检查更新";}
+            get{return ReleaseInfo.LocalTest?"测试说明":preparedUpdate!=null?"更新就绪":downloadingSoftware?"正在下载":NewVersion?"发现新版":"检查更新";}
         }
         void PaintSoftware()
         {
@@ -40,6 +40,7 @@ namespace NT1Desk
         // participates in window creation, HID detection or offline tests.
         internal void EnableSoftwareUpdates()
         {
+            if(ReleaseInfo.LocalTest)return;
             // Cached text is only a notice. A new network check and a signed
             // package are always needed before a previous download can resume.
             var remembered=SoftwareRelease.Parse(prefs.KnownRelease);

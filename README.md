@@ -1,10 +1,12 @@
 # PolarDeck 外设驱动与设置工具
 
-**在一个 Windows 窗口里管理键盘、鼠标、耳机、麦克风和水冷屏。** 接上设备，点首页的产品图，就能调 MelGeek 磁轴键盘的快速触发、ATK 鼠标的 DPI、雷蛇耳机的 EQ、罗德麦克风的增益，或给 Myth.Cool 水冷头换画面。
+**在一个 Windows 窗口里管理键盘、鼠标、耳机、麦克风和水冷屏。** 接上设备，点首页的产品图，就能调 MelGeek 磁轴键盘的快速触发、ATK 鼠标的 DPI、雷蛇耳机的 EQ、罗德麦克风的增益，或给瓦尔基里水冷头换画面。
 
-[**下载绿色版 ZIP**](https://github.com/geronimo112/PolarDeck/releases/download/v1.0.0-beta.5/PolarDeck-1.0.0-beta.5-Portable-x64.zip)　·　[**下载安装版 EXE**](https://github.com/geronimo112/PolarDeck/releases/download/v1.0.0-beta.5/PolarDeck-1.0.0-beta.5-Setup-x64.exe)　·　[发行说明与校验值](https://github.com/geronimo112/PolarDeck/releases/tag/v1.0.0-beta.5)　·　[使用说明](使用说明.md)　·　[开发指南](docs/开发指南.md)
+> **Beta 6**　[新版安装程序](预览/安装程序.png)可自选目录，支持浅色和深色。新增开机自启和水冷屏启动恢复，提供 [12 种时钟与监控样式](预览/水冷屏样式.png)、字体、配色和自定义底图。
 
-Windows 10 / 11 x64　·　.NET Framework 4.8　·　1.0 Public Beta 5（`1.0.0-beta.5`）　·　开发者 **n0rTh**
+[**下载绿色版 ZIP**](https://github.com/geronimo112/PolarDeck/releases/download/v1.0.0-beta.6/PolarDeck-1.0.0-beta.6-Portable-x64.zip)　·　[**下载安装版 EXE**](https://github.com/geronimo112/PolarDeck/releases/download/v1.0.0-beta.6/PolarDeck-1.0.0-beta.6-Setup-x64.exe)　·　[发行说明与校验值](https://github.com/geronimo112/PolarDeck/releases/tag/v1.0.0-beta.6)　·　[使用说明](使用说明.md)　·　[开发指南](docs/开发指南.md)
+
+Windows 10 / 11 x64　·　.NET Framework 4.8　·　1.0 Public Beta 6（`1.0.0-beta.6`）　·　开发者 **n0rTh**
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="预览/深色模式.png">
@@ -21,15 +23,16 @@ Windows 10 / 11 x64　·　.NET Framework 4.8　·　1.0 Public Beta 5（`1.0.0-
 | **ATK Duckbill Ultra** | 2.4 GHz 接收器 | DPI 档位、独立 X / Y、回报率、抬升高度、消抖、传感器方向、按键、宏、灯光和四组板载配置 |
 | **雷蛇 Razer BlackShark V2 Pro 2023** | 2.4 GHz 接收器 `1532 / 0555` | 十段播放均衡器、硬件监听、播放控制、Windows 音量、耳麦电平与输入音效 |
 | **罗德 RØDE NT1 第五代** | USB | 输入增益、噪声门、压缩器、音色、实时电平、门限测量、调音草稿和预设 |
-| **Myth.Cool MCVKA03 水冷屏** | USB，320 × 240，`345F / 9132` | 时钟、硬件监控、图片、GIF、MP4、旋转、亮度、静音循环和托盘播放 |
+| **瓦尔基里 MCVKA03 水冷屏** | USB，320 × 240，`345F / 9132` | 时钟、硬件监控、自定义底图、图片、GIF、MP4、取景、旋转、亮度、托盘播放与启动恢复 |
 
 实机记录覆盖表中连接方式的部分功能。同名产品可能有不同批次，程序会核对实际接口与设备回包。[查看实测范围和限制](research/设备适配与验证.md)
 
 <details>
-<summary>还有 3 款键盘、7 款鼠标完成了协议核对和模拟测试，尚未逐台实测</summary>
+<summary>另有 3 款键盘、7 款鼠标和 7 种水冷屏经过协议核对与模拟测试，尚未逐台实测</summary>
 
 - [MelGeek 键盘](预览/兼容键盘.png)包括 MADE68 Ultra、Pro+、Pro，以及 Ultra+ 的部分其他配色。
 - [ATK 鼠标](预览/兼容鼠标.png)包括 Duckbill EXTREME、Ghost EXTREME、ZERO EX、F1 EXTREME 2.0、F1 LEVIATAN 2.0、X1 EXTREME 2.0、X1 EXTREME GT。接收器需要等配对鼠标回应。
+- 瓦尔基里 MCVKA01、02、05、07、08、09 和 12 面板。详见[尺寸和验证范围](research/设备适配与验证.md)。选外观不会解锁未识别的屏幕。
 
 </details>
 
@@ -37,14 +40,18 @@ Windows 10 / 11 x64　·　.NET Framework 4.8　·　1.0 Public Beta 5（`1.0.0-
 
 | 版本 | 首次运行 | 预设与备份 |
 | --- | --- | --- |
-| [**绿色版**](https://github.com/geronimo112/PolarDeck/releases/download/v1.0.0-beta.5/PolarDeck-1.0.0-beta.5-Portable-x64.zip) | 完整解压到可写目录，双击 `PolarDeck.exe` | 程序旁的 `Data` 文件夹，移动程序时一起带走 |
-| [**安装版**](https://github.com/geronimo112/PolarDeck/releases/download/v1.0.0-beta.5/PolarDeck-1.0.0-beta.5-Setup-x64.exe) | 运行安装程序，从开始菜单打开，仅为当前用户安装 | 沿用本机 Device Desk 和 NT1 Desk 数据目录，卸载时保留 |
+| [**绿色版**](https://github.com/geronimo112/PolarDeck/releases/download/v1.0.0-beta.6/PolarDeck-1.0.0-beta.6-Portable-x64.zip) | 完整解压到可写目录，双击 `PolarDeck.exe` | 程序旁的 `Data` 文件夹，移动程序时一起带走 |
+| [**安装版**](https://github.com/geronimo112/PolarDeck/releases/download/v1.0.0-beta.6/PolarDeck-1.0.0-beta.6-Setup-x64.exe) | 选好安装位置，点「立即安装」。从开始菜单打开，仅供当前用户使用 | 沿用本机 Device Desk 和 NT1 Desk 数据目录，卸载时保留 |
 
-**两种版本都能在软件内更新。** 首页右下角点[检查更新](预览/软件更新.png)，有新版时点「更新并重启」。绿色版自动解压到原目录，安装版静默升级。也可选择「退出时自动安装」，下载完成后按 **Ctrl+Q** 完全退出即可。关闭到托盘时继续运行。
+[安装程序](预览/安装程序.png)跟随 Windows 切换[深色模式](预览/安装程序深色.png)。可以输入目录或点「浏览」，桌面快捷方式和开机自启均可选。单独运行新版安装包可更换安装位置，确认后只迁移程序文件。
+
+![安装程序，安装位置、快捷方式和开机自启选项](预览/安装程序.png)
+
+**两种版本都能在软件内更新。** 首页右下角点[检查更新](预览/软件更新.png)，有新版时点「更新并重启」。绿色版自动解压到原目录，安装版在原位置静默升级。也可选择「退出时自动安装」，下载完成后按 **Ctrl+Q** 完全退出即可。关闭到托盘时继续运行。
 
 默认每天从 [GitHub Releases](https://github.com/geronimo112/PolarDeck/releases) 检查一次并提醒，可以改为手动检查。从更早的测试版迁移，请先完全退出旧程序，保留原有 `Data`。两个版本共用单实例保护，数据分别保存。
 
-> 公开测试版的 EXE 尚未做 Windows Authenticode 签名。软件内更新会验证发布清单的独立签名和包的 SHA-256。首次下载可用 `Get-FileHash .\文件名 -Algorithm SHA256` 对照 [SHA256.txt](https://github.com/geronimo112/PolarDeck/releases/download/v1.0.0-beta.5/SHA256.txt)。
+> 公开测试版的 EXE 尚未做 Windows Authenticode 签名。软件内更新会验证发布清单的独立签名和包的 SHA-256。首次下载可用 `Get-FileHash .\文件名 -Algorithm SHA256` 对照 [SHA256.txt](https://github.com/geronimo112/PolarDeck/releases/download/v1.0.0-beta.6/SHA256.txt)。
 
 ## 看看实际界面
 
@@ -68,14 +75,16 @@ Windows 10 / 11 x64　·　.NET Framework 4.8　·　1.0 Public Beta 5（`1.0.0-
 
 播放 EQ 和硬件监听可独立使用。耳麦输入 EQ、降噪等效果需要本机已有匹配的雷蛇麦克风处理组件和控制文件，发布包不含这些组件。软件不提供虚拟环绕声。
 
-### Myth.Cool 水冷头显示屏
+### 瓦尔基里水冷头显示屏
 
-完全退出 Myth.Cool 应用，打开水冷屏卡片，先在电脑上预览，点「发送到屏幕」开始播放。返回首页或收至托盘后仍可播放。完全退出或重启软件会停止播放。
+先从托盘退出厂商的 Myth.Cool 应用。打开水冷屏卡片，在电脑上预览，点「发送到屏幕」。返回首页或收至托盘后仍可播放。下次启动时会尝试恢复上次成功发送的画面。点「停止显示」会暂停恢复，再次发送后恢复生效。
+
+在[应用设置](预览/应用设置.png)中可打开「开机自启」。配合「关闭到系统托盘」，登录后会在托盘启动。首页保留屏幕图标，可在[水冷型号](预览/水冷型号.png)中手动选择冷排型号和配色。
 
 | [时钟与方向](预览/水冷屏时钟.png) | [CPU、内存与 GPU 监控](预览/水冷屏监控深色.png) |
 | --- | --- |
 | ![水冷屏时钟](预览/水冷屏时钟.png) | ![水冷屏硬件监控](预览/水冷屏监控深色.png) |
-| [图片、GIF 和 MP4](预览/水冷屏素材.png) | [USB 驱动备份与恢复](预览/水冷屏驱动.png) |
+| [样式一览](预览/水冷屏样式.png) · [字体](预览/水冷屏字体.png) · [自定义底图](预览/水冷屏底图.png) | [图片、GIF 和 MP4](预览/水冷屏素材.png) · [USB 驱动备份与恢复](预览/水冷屏驱动.png) |
 
 可以卸载 Myth.Cool 应用，请保留 Windows 已安装的 **MS USB Display** 驱动。卸载前可在「USB 驱动」页面备份。PolarDeck 不包含内核驱动，不调节水泵或风扇。[水冷屏使用与驱动恢复](使用说明.md)
 

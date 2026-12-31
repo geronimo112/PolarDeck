@@ -19,12 +19,13 @@ namespace NT1Desk
         // and a 512-byte name. No pointers outlive the current exclusive lease.
         const int DevicesOffset=2*8+512,DescriptorOffset=DevicesOffset+8;
         static readonly object lease=new object();
-        static volatile string streamingPath;
+        static volatile CoolerUsb streaming;
         readonly string devicePath;
         SafeFileHandle control;
         IntPtr video;
         bool claimed,locked;
         string serial;
+        CoolerIdentity output;
 
         [DllImport("hid.dll",ExactSpelling=true)]
         static extern bool HidD_SetFeature(SafeFileHandle handle,byte[] data,int length);
@@ -85,14 +86,16 @@ namespace NT1Desk
             if(first==null)return null;
             var card=new Attached{Kind=Peripheral.MythCool,Model=DeviceModel.Cooler,Receiver=first.Path};
             if(ids.Count!=1){card.State="有多个副屏";return card;}
-            if(streamingPath==first.Path)
+            var live=streaming;
+            if(live!=null&&live.devicePath==first.Path)
             {
+                card.IdentifyScreen(live.output);
                 card.State="正在显示";card.Ready=card.Recognized=true;return card;
             }
             try
             {
                 using(var link=new CoolerUsb(first.Path,first))
-                    new CoolerProtocol(link,first.Path,CancellationToken.None).Identify();
+                    card.IdentifyScreen(new CoolerProtocol(link,first.Path,CancellationToken.None).Identify());
                 card.State="USB 已连接";card.Recognized=card.Ready=true;
             }
             catch(InvalidDataException){return null;} // same chip in other products
@@ -181,18 +184,19 @@ namespace NT1Desk
             catch(EntryPointNotFoundException){throw new IOException(Missing);}
             catch(BadImageFormatException){throw new IOException(Missing);}
         }
-        public void OpenVideo()
+        public void OpenVideo(CoolerIdentity identity)
         {
-            if(video!=IntPtr.Zero)throw new InvalidOperationException();
+            if(video!=IntPtr.Zero||identity==null||!String.Equals(identity.Path,devicePath,StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException();
             CheckVideo();
             if(OtherOwner()||usb_claim_interface(video,3)!=0)throw new IOException(Occupied);
             claimed=true;
-            streamingPath=devicePath;
+            output=identity;streaming=this;
         }
         public int WriteFrame(byte[] data)
         {
             if(!claimed)throw new InvalidOperationException();
-            CoolerFrame.Validate(data);
+            CoolerFrame.Validate(data,output.Panel);
             return usb_bulk_write(video,4,data,data.Length,750);
         }
         public void Dispose()
@@ -206,7 +210,7 @@ namespace NT1Desk
             finally
             {
                 if(control!=null)control.Dispose();
-                streamingPath=null;
+                if(streaming==this)streaming=null;
                 locked=false;Monitor.Exit(lease);
             }
         }

@@ -29,6 +29,16 @@ internal static class UpdateInstallTests
     }
     static void CheckUpdates(string root)
     {
+        string home=Path.Combine(root,"应用 程序","PolarDeck");
+        string uninstall="\""+Path.Combine(home,"Uninstall.exe")+"\"";
+        string version=ReleaseInfo.FileVersion;
+        Tests.Check(UpdateInstaller.RegisteredHome(home,home,uninstall,version)&&
+            UpdateInstaller.RegisteredHome(home,home.ToUpperInvariant(),uninstall,version),"registered custom location");
+        Tests.Check(!UpdateInstaller.RegisteredHome(home,root,uninstall,version)&&
+            !UpdateInstaller.RegisteredHome(home,home,uninstall+" /S",version)&&
+            !UpdateInstaller.RegisteredHome(home,home,uninstall,"0.0.0.0")&&
+            !UpdateInstaller.RegisteredHome(home,home,null,version)&&
+            !UpdateInstaller.RegisteredHome(null,null,null,version),"reject inconsistent installed update location");
         string path=Path.Combine(root,"preferences.txt");
         var prefs=new Preferences(path);
         long now=DateTime.UtcNow.Ticks;

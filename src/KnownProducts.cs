@@ -53,7 +53,8 @@ namespace NT1Desk
                 foreach(var model in DeviceModel.All.Where(x=>x.Kind==kind&&seen.Contains(x)))
                 {
                     if(live.Any(x=>x.Profile==model&&(kind!=Peripheral.Atk||x.Ready||x.Recognized||x.WiredMouse)))continue;
-                    yield return new Attached{Kind=kind,Model=model,Recognized=true,Remembered=true,State="未连接"};
+                    yield return new Attached{Kind=kind,Model=model,Recognized=true,Remembered=true,State="未连接",
+                        Look=kind==Peripheral.MythCool?CoolerLook.Read(model.Panel,null):null};
                 }
             }
         }

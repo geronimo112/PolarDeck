@@ -52,14 +52,15 @@ namespace NT1Desk
             ImageSource pixels;
             if(!products.TryGetValue(profile,out pixels))
             {
-                pixels=profile==DeviceModel.GL?MadeProduct():ProductAsset(profile.Art,Int32Rect.Empty,kind==Peripheral.Atk?700:0);
+                pixels=profile==DeviceModel.GL?MadeProduct():profile.Panel!=null&&profile.Panel!=CoolerPanel.Default?
+                    PanelPicture(profile.Panel):ProductAsset(profile.Art,Int32Rect.Empty,kind==Peripheral.Atk?700:0);
                 products.Add(profile,pixels);
             }
             var image=new Image{Source=pixels,Stretch=Stretch.Uniform,MaxHeight=maxHeight,
                 HorizontalAlignment=HorizontalAlignment.Stretch,VerticalAlignment=VerticalAlignment.Stretch,
                 IsHitTestVisible=false};
             RenderOptions.SetBitmapScalingMode(image,BitmapScalingMode.HighQuality);
-            AutomationProperties.SetName(image,profile.Title+" 产品图");
+            AutomationProperties.SetName(image,profile.Title+(profile.Panel==null?" 产品图":" 屏幕图标"));
             return image;
         }
         static Grid HubRows(params double[] heights)
@@ -84,6 +85,7 @@ namespace NT1Desk
             bool wait=!item.Ready||kind==Peripheral.Razer&&linked==false;
             var face=HubRows(-1,0,-1);
             var name=U.Text(item.Name,narrow?16:17.5,item.Remembered?"Dim":"Ink",true);
+            if(item.Look!=null)name.ToolTip=item.Name+"   ·   手动确认";
             var status=U.H(U.Right(U.Dot(item.Remembered?"Off":wait?"Orange":kind==Peripheral.Razer&&linked!=true?"Blue":"Green",6),7),
                 U.Text(item.State,12.5,"Dim"));
             Put(face,U.Row(U.Text(Attached.Category(kind),13,"Muted",true),status),0);
@@ -182,10 +184,12 @@ namespace NT1Desk
                 Put(canvas,empty,1);
             }
             var notice=String.IsNullOrEmpty(hubNotice)?scanWarning:hubNotice;
-            hubStatus=U.Text(String.IsNullOrEmpty(notice)?summary:notice,12.5,notice!=""&&notice==scanWarning?"Orange":"Dim");
+            if(String.IsNullOrEmpty(notice))notice=coolerNotice;
+            hubStatus=U.Text(String.IsNullOrEmpty(notice)?summary:notice,12.5,!String.IsNullOrEmpty(notice)&&(notice==scanWarning||notice==coolerNotice)?"Orange":"Dim");
+            hubStatus.ToolTip=hubStatus.Text;
             var signature=U.H(U.Right(new Border{Background=new ImageBrush(Icon),Width=18,Height=18},7),
                 U.Text(ReleaseInfo.Product,12.5,"Muted",true),U.Space(U.Text(ReleaseInfo.DisplayVersion,12,"Dim"),7,0,0,0));
-            var check=softwareButton=U.Btn(UpdateLabel,CheckSoftwareUpdate,"Clear","Blue","检查 PolarDeck 软件更新");
+            var check=softwareButton=U.Btn(UpdateLabel,CheckSoftwareUpdate,"Clear","Blue",ReleaseInfo.LocalTest?"本地测试说明":"检查 PolarDeck 软件更新");
             check.MinHeight=24;check.Height=24;check.FontSize=12.5;check.Padding=new Thickness(6,0,6,0);
             Put(canvas,U.Space(U.Row(U.Right(hubStatus,12),U.H(U.Right(signature,10),check)),9,9,4,0),2);
             return U.Space(canvas,40,45,40,23);
@@ -200,15 +204,18 @@ namespace NT1Desk
             var resident=U.Switch("关闭到系统托盘",prefs.Resident,SetResident);
             var storage=U.H(U.Right(U.Btn("外设",delegate{OpenHubFolder(DeviceFiles.Root);},"Control","Ink","打开外设预设与备份文件夹"),8),
                 U.Btn("麦克风",delegate{OpenHubFolder(Profiles.Home);},"Control","Ink","打开罗德麦克风预设与备份文件夹"));
-            var settings=U.V(Setting("外观","所有设备共用这个配色。",appearance),U.Rule(),
-                Setting("关闭到系统托盘","托盘中保留水冷屏播放。按 Ctrl+Q 可退出。",resident),U.Rule(),
-                Setting("预设与备份",ReleaseInfo.Portable?"保存在程序旁的 Data 文件夹。":"保存在当前 Windows 用户的数据目录。",storage),
-                U.Rule(),Setting("软件更新","GitHub  ·  "+UpdateModeName,U.Btn(UpdateLabel,CheckSoftwareUpdate,"BlueWash","Blue")),
-                U.Rule(),U.Row(U.H(U.Right(new Image{Source=Icon,Width=36,Height=36},11),
+            var settings=U.V(Setting("外观","所有设备共用这个配色。",appearance),U.Rule(9),
+                LoginSetting(),U.Rule(9),
+                Setting("关闭到系统托盘","托盘中保留水冷屏播放。按 Ctrl+Q 可退出。",resident),U.Rule(9),
+                ResumeSetting(),U.Rule(9),
+                Setting("预设与备份",ReleaseInfo.LocalTest?"保存在程序旁的 TestData 文件夹。":
+                    ReleaseInfo.Portable?"保存在程序旁的 Data 文件夹。":"保存在当前 Windows 用户的数据目录。",storage),
+                U.Rule(9),Setting(ReleaseInfo.LocalTest?"本地测试":"软件更新",ReleaseInfo.LocalTest?"独立数据目录，软件更新已停用。":"GitHub  ·  "+UpdateModeName,U.Btn(UpdateLabel,CheckSoftwareUpdate,"BlueWash","Blue")),
+                U.Rule(9),U.Row(U.H(U.Right(new Image{Source=Icon,Width=36,Height=36},11),
                     U.V(U.Text(Program.VersionText,14,"Ink",true),
                         U.Above(U.Text(ReleaseInfo.Edition+"    ·    "+ReleaseInfo.Developer,12.5,"Dim"),2))),
                     U.H(U.Right(U.Btn("使用指南",Guide,"Clear","Blue"),6),U.Btn("关于与许可",AboutHub,"Clear","Blue"))));
-            ShowSheet("应用设置",settings,530);
+            ShowSheet("应用设置",settings,554);
         }
         void Guide()
         {
@@ -248,10 +255,11 @@ namespace NT1Desk
             edition.VerticalAlignment=VerticalAlignment.Center;
             ShowSheet("关于 PolarDeck",U.V(U.Row(identity,edition),U.Rule(18),
                 U.Row(U.Text("开发者",14,"Muted"),U.Text(ReleaseInfo.Developer,15,"Ink",true)),U.Rule(12),
-                U.Row(U.H(U.Right(U.Text("版本号",14,"Muted"),13),U.Text(ReleaseInfo.Version,14,"Ink")),
-                    U.Btn("检查更新",CheckSoftwareUpdate,"BlueWash","Blue")),U.Rule(12),
-                U.Paragraph("在本机管理键盘、鼠标、耳机、麦克风和水冷屏。软件更新来自 GitHub，设备固件由你单独检查。",14),
-                U.Above(U.Paragraph(ReleaseInfo.Portable?"预设和备份放在程序旁的 Data 文件夹。分享软件时请使用原始压缩包，避免带上个人数据。":
+                U.Row(U.H(U.Right(U.Text(ReleaseInfo.LocalTest?"基础版本":"版本号",14,"Muted"),13),U.Text(ReleaseInfo.Version,14,"Ink")),
+                    U.Btn(ReleaseInfo.LocalTest?"测试说明":"检查更新",CheckSoftwareUpdate,"BlueWash","Blue")),U.Rule(12),
+                U.Paragraph(ReleaseInfo.LocalTest?"本地测试版，独立保存设置，已停用软件更新。":"在本机管理键盘、鼠标、耳机、麦克风和水冷屏。软件更新来自 GitHub，设备固件由你单独检查。",14),
+                U.Above(U.Paragraph(ReleaseInfo.LocalTest?"预设和备份放在测试程序旁的 TestData 文件夹。请勿分享个人数据。":
+                    ReleaseInfo.Portable?"预设和备份放在程序旁的 Data 文件夹。分享软件时请使用原始压缩包，避免带上个人数据。":
                     "预设和备份保存在当前 Windows 用户的数据目录，卸载时保留。",13,"Dim"),9),
                 U.Above(U.Row(U.Text(ReleaseInfo.Copyright,12.5,"Dim"),
                     U.Btn("第三方声明",ThirdPartyNotices,"Clear","Blue")),15)),490);
