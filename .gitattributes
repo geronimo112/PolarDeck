@@ -1,0 +1,9 @@
+# Preserve release artwork and the exact bytes of embedded resources.
+*.png binary
+*.ico binary
+*.bmp binary
+src/tables.txt -text
+使用指南.txt -text
+THIRD-PARTY.txt -text
+*.ps1 text eol=crlf
+*.nsi text eol=crlf

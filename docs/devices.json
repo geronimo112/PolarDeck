@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "product": "PolarDeck",
+  "developer": "n0rTh",
+  "release": "1.0.0-beta.5",
+  "repository": "https://github.com/geronimo112/PolarDeck",
+  "softwareUpdates": {
+    "source": "https://github.com/geronimo112/PolarDeck/releases",
+    "tag": "v{semver}",
+    "assets": ["PolarDeck-{semver}-Portable-x64.zip", "PolarDeck-{semver}-Setup-x64.exe", "SHA256.txt", "SHA256.txt.sig"],
+    "modes": ["manual", "notify", "install-on-exit"],
+    "default": "notify",
+    "tests": ["tests/SoftwareReleaseTests.cs", "tests/UpdateInstallTests.cs", "packaging/Test-Update.ps1"]
+  },
+  "discovery": ["src/DeviceModels.cs", "src/DeviceDiscovery.cs", "src/DevicePaths.cs", "src/ReceiverName.cs", "src/DeviceWire.cs", "src/CoolerUsb.cs", "src/DeviceHub.cs"],
+  "authority": "Source code and validated device replies determine write eligibility. This file is a development index only.",
+  "evidence": {
+    "hardware": "Previous real-device checks covered selected features on the stated connection. See research/设备适配与验证.md.",
+    "simulation": "Profile and simulated transport tested. No independent physical-device verification."
+  },
+  "usbFields": "VID, PID, version, usage page and usage are hexadecimal strings. Report sizes include the report ID. CID and MID are decimal.",
+  "families": {
+    "MelGeek": {
+      "category": "keyboard",
+      "usb": {"vid":"0416","pid":"0110","version":"0101","page":"FF60","usage":"0061","bytes":65,"manufacturer":"MelGeek"},
+      "guards": ["DeviceModel.FromKeyboardName", "4 layers x 68 keys", "4 onboard slots", "validate switch, packet sequence and profile before edits"],
+      "features": ["actuation", "rapid_trigger", "continuous_rt", "physical_travel_mm", "calibration", "key_layers", "super_keys", "macros", "per_key_rgb", "light_bar", "onboard_copy", "board_archive"],
+      "source": ["src/Made68.cs", "src/TriggerPanel.cs", "src/TriggerEditing.cs", "src/MagneticFeed.cs", "src/Calibration.cs", "src/KeysView.cs", "src/SuperView.cs", "src/SuperWire.cs", "src/LightingView.cs", "src/MacroEditor.cs", "src/BoardArchive.cs"],
+      "tests": ["tests/ModelTests.cs", "tests/AdvancedTests.cs", "tests/TriggerDialTests.cs", "tests/PairDialogTests.cs", "tests/ArchiveTests.cs"]
+    },
+    "Atk": {
+      "category": "mouse",
+      "usb": {"vid":"373B","page":"FF02","usage":"0002","bytes":17},
+      "receiver": {"pid":"11D8","version":"0301","cid":1,"manufacturer":"compx","name":"Wireless mouse 8k dongle-H"},
+      "guards": ["match wired PID and product", "verify paired CID and MID at runtime", "a sleeping receiver does not identify a writable mouse"],
+      "features": ["dpi_xy", "polling", "lod", "debounce", "sensor", "button_remap", "macros", "onboard_copy", "receiver_indicator"],
+      "source": ["src/Duckbill.cs", "src/MouseStatus.cs", "src/MouseView.cs", "src/MouseBindings.cs", "src/MouseMacros.cs", "src/MouseKeyView.cs", "src/WindowsPointer.cs", "src/ReceiverName.cs", "src/DeviceDiscovery.cs"],
+      "tests": ["tests/DeviceTests.cs", "tests/MouseRulesTests.cs", "tests/ModelTests.cs", "tests/ModelViewTests.cs", "tests/DiscoveryTests.cs"]
+    },
+    "Razer": {
+      "category": "headset",
+      "usb": {"vid":"1532","pid":"0555","version":"0001","page":"FF00","usage":"0001","bytes":64,"name":"Razer BlackShark V2 Pro 2.4"},
+      "guards": ["paired reply 05 56", "Windows endpoint identity", "verified local capture component for microphone effects only"],
+      "features": ["system_volume", "media_keys", "hardware_eq_10", "sidetone", "capture_effects_optional", "capture_eq_10_optional"],
+      "excluded": ["virtual_surround", "software_playback_eq", "separate_headphone_volume"],
+      "source": ["src/BlackShark.cs", "src/HeadsetView.cs", "src/Equalizer.cs", "src/BoomModule.cs", "src/BoomWorker.cs", "src/BoomNative.cs", "src/BoomSettings.cs", "src/BoomUpdates.cs", "src/BoomView.cs", "src/BoomFiles.cs"],
+      "tests": ["tests/DeviceTests.cs", "tests/BoomTests.cs", "tests/BoomFileTests.cs"]
+    },
+    "MythCool": {
+      "category": "cooler_display",
+      "usb": {"vid":"345F","pid":"9132","version":"0110","interface":"00","page":"FF00","usage":"0001","bytes":9,"reportType":"feature","manufacturer":"USB Display","name":"usb extscreen"},
+      "video": {"interface":"03","endpoint":"04","transport":"libusb-win32","format":"UYVY","width":320,"height":240,"vic":148},
+      "guards": ["single HID", "MCVKA03 panel record and exact dimensions", "same USB serial across HID and bulk", "verified system driver and interface descriptor", "EDID checksum and command completion", "explicit send only"],
+      "features": ["clock","system_load","nvidia_gpu_optional","image","gif","mp4","rotation","software_brightness","preview","tray_playback","local_driver_backup"],
+      "excluded": ["pump","fan","flash_write","speaker","firmware"],
+      "source": ["src/CoolerUsb.cs","src/CoolerProtocol.cs","src/CoolerPlayer.cs","src/CoolerDriver.cs","src/CoolerDriverView.cs","src/CoolerState.cs","src/CoolerView.cs","src/CoolerCanvas.cs","src/CoolerSensors.cs","src/CoolerMedia.cs","src/CoolerVideo.cs"],
+      "tests": ["tests/CoolerTests.cs","tests/CoolerViewTests.cs"]
+    },
+    "Rode": {
+      "category": "microphone",
+      "usb": {"vid":"19F7","pid":"0054","version":"0114","page":"FF00","usage":"0001","bytes":29,"interface":"02"},
+      "guards": ["USB only", "one matching microphone", "check input format and DSP state", "draft and apply by default"],
+      "features": ["input_gain", "gate", "compressor", "tone", "meter", "draft", "preset", "undo"],
+      "source": ["src/Hid.cs", "src/Codec.cs", "src/Engine.cs", "src/Profiles.cs", "src/Graph.cs", "src/Tuning.cs", "src/Library.cs"],
+      "tests": ["tests/Tests.cs", "tests/GraphTests.cs", "tests/InteractionTests.cs"]
+    }
+  },
+  "profiles": [
+    {"id":"MADE68ULTRA-GL","kind":"MelGeek","title":"MelGeek MADE68 Ultra+ GL","pid":"0110","art":"Made68.png","firmware":"MADE68ULTRA+","evidence":"hardware","checkedConnection":"USB"},
+    {"id":"MADE68ULTRA-PLUS","kind":"MelGeek","title":"MelGeek MADE68 Ultra+","pid":"0110","art":"M68UltraPlus.png","firmware":"MADE68ULTRA+","evidence":"simulation"},
+    {"id":"MADE68ULTRA","kind":"MelGeek","title":"MelGeek MADE68 Ultra","pid":"0110","art":"M68Ultra.png","firmware":"MADE68ULTRA","evidence":"simulation"},
+    {"id":"MADE68PRO-PLUS","kind":"MelGeek","title":"MelGeek MADE68 Pro+","pid":"0110","art":"M68ProPlus.png","firmware":"MADE68PRO+","evidence":"simulation"},
+    {"id":"MADE68PRO","kind":"MelGeek","title":"MelGeek MADE68 Pro","pid":"0110","art":"M68Pro.png","firmware":"MADE68PRO","evidence":"simulation"},
+    {"id":"Duckbill-Ultra","kind":"Atk","title":"ATK Duckbill Ultra","pid":"11A6","mid":2,"buttons":6,"dpiLight":true,"art":"Duckbill.png","firmware":"duckbill","evidence":"hardware","checkedConnection":"2.4 GHz"},
+    {"id":"Duckbill-Extreme","kind":"Atk","title":"ATK Duckbill EXTREME","pid":"1230","mid":25,"buttons":6,"dpiLight":true,"art":"DuckExtreme.png","firmware":"duckbill","evidence":"simulation"},
+    {"id":"Ghost-Extreme","kind":"Atk","title":"ATK Ghost EXTREME","pid":"120D","mid":23,"buttons":6,"dpiLight":true,"art":"GhostExtreme.png","firmware":"ghost","evidence":"simulation"},
+    {"id":"Zero-EX","kind":"Atk","title":"ATK ZERO EX","pid":"11CC","mid":4,"buttons":5,"dpiLight":false,"art":"ZeroEx.png","firmware":"duckbill","evidence":"simulation"},
+    {"id":"F1-Extreme-2","kind":"Atk","title":"ATK F1 EXTREME 2.0","pid":"11E3","mid":7,"buttons":5,"dpiLight":false,"art":"F1Extreme.png","firmware":"f1","evidence":"simulation"},
+    {"id":"F1-Leviatan-2","kind":"Atk","title":"ATK F1 LEVIATAN 2.0","pid":"11F0","mid":13,"buttons":5,"dpiLight":false,"art":"F1Lev.png","firmware":"f1","evidence":"simulation"},
+    {"id":"X1-Extreme-2","kind":"Atk","title":"ATK X1 EXTREME 2.0","pid":"11E5","mid":9,"buttons":5,"dpiLight":true,"art":"X1Extreme.png","firmware":"x1","evidence":"simulation"},
+    {"id":"X1-Extreme-GT","kind":"Atk","title":"ATK X1 EXTREME GT","pid":"120B","mid":22,"buttons":5,"dpiLight":true,"art":"X1GT.png","firmware":"x1","evidence":"simulation"},
+    {"id":"BlackShark-V2-Pro-2023","kind":"Razer","title":"Razer BlackShark V2 Pro","pid":"0555","art":"BlackShark.png","firmware":null,"evidence":"hardware","checkedConnection":"2.4 GHz"},
+    {"id":"NT1-5th","kind":"Rode","title":"RØDE NT1 5th","pid":"0054","art":"NT1.png","firmware":null,"evidence":"hardware","checkedConnection":"USB"},
+    {"id":"MythCool-MCVKA03","kind":"MythCool","title":"Myth.Cool 水冷屏","pid":"9132","art":"MythCool.png","firmware":null,"evidence":"hardware","checkedConnection":"USB"}
+  ]
+}

@@ -1,0 +1,163 @@
+The seven control parameter tables in src/tables.txt are from the MIT-licensed
+RodePodMicUSB-linux project, file rode_podmic/dsp_luts.json
+https://github.com/borsuk85/RodePodMicUSB-linux
+The unused BBDrive entry has been excluded.
+
+MIT License
+
+Copyright (c) 2026 Michał Leniec
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+Product photograph
+
+The black NT1 5th Generation product photograph (src/NT1-black.png) is
+sourced from RØDE's official product listing.
+https://rode.com/en-us/products/nt1-5th-generation
+https://edge.rode.com/images/products/1184/rode-nt1-5th-generation-black-front-5464x8192-rgb-250x260-514e998.png
+
+The photograph and RØDE trademarks belong to their respective holders.
+The MIT license above covers the referenced parameter tables only.
+This independent local utility is not affiliated with or endorsed by RØDE.
+Check image usage rights before redistributing or publishing.
+
+
+Additional product artwork and technical references
+
+PolarDeck is an independent, local Windows utility by n0rTh. Razer, ATK, MelGeek
+and RØDE names, designs and product imagery belong to their owners. No
+third-party product image is licensed by the MIT text above.
+
+Razer BlackShark V2 Pro (2023), black, src/BlackShark.png
+https://www.razer.com/gaming-headsets/razer-blackshark-v2-pro-2023/RZ04-04530100-R3U1
+https://medias-p1.phoenix.razer.com/sys-master-phoenix-images-container/h46/h86/9807445753886/240820-BlackShark-V2-Pro-500x500.png
+
+ATK Duckbill, black, src/Duckbill.png. Converted from the ATK Hub WebP for WPF.
+https://bpcdn.atkgear.com/device/ossAssets/duck-bill/black.webp
+
+MelGeek MADE68 Ultra+ Green Light, MADE68U1-GL-0208. The unmodified
+product image in src/Made68.png comes from the Sun Cycle catalog.
+https://www.suncycle.com.my/brand/melgeek/79
+https://econnect.sgp1.digitaloceanspaces.com/tenant_sc/dz-product-images/made68u1-gl-0208.png
+The application displays the keyboard and a separate clear light box.
+The clear light box is an illustration from a built-in imagegen edit,
+src/ClearBar.png. Only the strip above the keys is used. The material
+reference originated with an earlier colorway study based on this image.
+https://hive.melgeek.cn/device_picture/keyboard/made68ultra.png
+
+Other devices in the same protocol families use representative colors.
+MelGeek HIVE product images
+src/models/M68Pro.png
+https://hive.melgeek.cn/device_picture/keyboard/made68pro.png
+src/models/M68ProPlus.png
+https://hive.melgeek.cn/device_picture/keyboard/made68pro+_pl.png
+src/models/M68Ultra.png
+https://hive.melgeek.cn/device_picture/keyboard/made68ultrasb.png
+src/models/M68UltraPlus.png
+https://hive.melgeek.cn/device_picture/keyboard/made68ultra+_bl.png
+
+ATK Hub artwork converted from WebP to PNG for WPF
+src/models/ZeroEx.png
+https://bpcdn.atkgear.com/device/ossAssets/zero/black-transparent.webp
+src/models/F1Extreme.png
+https://bpcdn.atkgear.com/device/ossAssets/f1/sky-f1-v2-pink.webp
+src/models/F1Lev.png
+https://bpcdn.atkgear.com/device/ossAssets/f1/sky-f1-v2-lev.webp
+src/models/X1Extreme.png
+https://bpcdn.atkgear.com/device/ossAssets/x1/sky-x1-v2-metal-red.webp
+src/models/X1GT.png
+https://bpcdn.atkgear.com/device/ossAssets/x1/sky-x1-v2-metal-purple.webp
+src/models/GhostExtreme.png
+https://bpcdn.atkgear.com/device/ossAssets/ghost/black.webp
+src/models/DuckExtreme.png
+https://bpcdn.atkgear.com/device/ossAssets/duck-bill/white.webp
+
+Razer BlackShark V2 Pro (2023) numeric playback and microphone preset
+references were checked against the installed ODESSA / product 1365
+configuration. Only the microphone input processing features require
+a matching local capture processor and ThxV3Native 1.1.42.1 control DLL.
+The optional local copy is created only on request from the verified
+installed file. No Razer binary, service or installer is distributed in
+these archives. The application does not install virtual surround sound.
+
+Public reference material for the native device interfaces and controls
+https://hive.melgeek.cn/
+https://v3-hub.atkgear.com/
+https://github.com/onekuta/AstraFlux-Hub
+https://github.com/A1mAssist/OpenSynapse
+https://github.com/azaek/hrtz/blob/main/docs/PROTOCOL.md
+https://github.com/OpenMouse-Project/mouse-protocol/blob/986b85a995d1b72f50f78fc4b6bbe9bd40186f81/src/drivers/atk/device-catalog.generated.ts
+https://github.com/wushuai0802/myfinder-device-battery/blob/main/engine/research/qmk-via-battery.md
+https://github.com/openrazer/openrazer/pull/2862
+https://github.com/AbdullahSAhmad/blackshark-control
+https://github.com/Ashesh3/razer-device-control
+https://github.com/File-New-Project/EarTrumpet
+https://github.com/Belphemur/SoundSwitch
+https://learn.microsoft.com/windows/win32/coreaudio/core-audio-apis-in-windows-vista
+
+EarTrumpet and SoundSwitch were consulted for Windows audio policy interface
+identifiers and call order. These optional Windows interfaces are not guaranteed
+by Microsoft. Their programs and libraries are not bundled.
+
+The web frontends, third-party executables, firmware and vendor services
+are not included. Online firmware checks and package downloads run only at
+the user's request. Downloaded firmware is not installed or executed.
+
+Myth.Cool water-block display (MCVKA03)
+
+The screen artwork is an original schematic rendering with the PolarDeck
+clock face. It does not identify a particular retail pump housing.
+The USB command order and pixel format were checked against the Windows
+capture notes in LcdFusion. The protocol implementation in PolarDeck uses
+Windows HID and the system-installed libusb-win32 driver. Neither Myth.Cool,
+its plugins nor any driver, video decoder or monitoring binary is distributed.
+The optional Windows driver backup is made locally by the owner.
+
+https://github.com/itsmylife44/LcdFusion/tree/866cd828b8641a3c4773179fbdea8efe59eeb7c0
+MIT License
+
+Copyright (c) 2026 itsmylife44
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+Additional protocol facts and platform API references
+https://github.com/codehz/msdisplay/blob/main/ms2160/PROTOCOL.md
+https://github.com/syntensa/libre-panel/blob/ba5ed96cf3776803f1e4e6d7a606c75305a470c9/rust/devices/src/ms9132.rs
+https://github.com/ZGMFX01A/MythCool-Lite
+https://github.com/mcuee/libusb-win32
+https://learn.microsoft.com/windows-hardware/drivers/devtest/pnputil-command-syntax
+https://learn.microsoft.com/windows/win32/medfound/processing-media-data-with-the-source-reader
+https://docs.nvidia.com/deploy/nvml-api/
